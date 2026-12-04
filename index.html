@@ -157,6 +157,13 @@ div.rs-cover.hm-cover{display:-webkit-box;-webkit-box-orient:vertical;-webkit-li
 .radio-group{display:flex;flex-direction:column;gap:.4rem;}
 .radio-opt{display:flex;align-items:center;gap:.6rem;cursor:pointer;font-size:.9rem;}
 .radio-opt input{cursor:pointer;accent-color:var(--gold);}
+.q-hint{font-size:.78rem;color:var(--soft);font-weight:400;margin:-.35rem 0 .55rem;}
+.q-move{display:flex;flex-direction:column;gap:2px;}
+.q-move button{border:1px solid var(--border);background:var(--card);color:var(--soft);border-radius:3px;font-size:.7rem;line-height:1;padding:.2rem .4rem;cursor:pointer;}
+.q-move button:hover:not(:disabled){color:var(--gold);border-color:var(--gold);}
+.q-move button:disabled{opacity:.3;cursor:default;}
+.q-multi-row{display:flex;align-items:center;gap:.5rem;margin-top:.6rem;font-size:.82rem;color:var(--soft);cursor:pointer;}
+.q-multi-row input{accent-color:var(--gold);cursor:pointer;}
 /* sub-tabs */
 .sub-tabs{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1.5rem;border-bottom:2px solid var(--border);padding-bottom:.75rem;}
 .sub-tab{font-family:'DM Sans',sans-serif;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;padding:.45rem 1.1rem;background:none;border:1px solid var(--border);border-radius:20px;cursor:pointer;color:var(--soft);transition:all .2s;}
@@ -4209,6 +4216,7 @@ function renderQInput(q, sid) {
   const uid = `${sid}_${q.id}`;
   if (q.type === 'text')   return `<textarea id="qi-${uid}" placeholder="Your answer…" rows="3" style="width:100%;"></textarea>`;
   if (q.type === 'yesno')  return `<div class="radio-group"><label class="radio-opt"><input type="radio" name="qi-${uid}" value="Yes"> Yes</label><label class="radio-opt"><input type="radio" name="qi-${uid}" value="No"> No</label></div>`;
+  if (q.type === 'mc' && q.multi) return `<div class="q-hint">Pick as many as you like.</div><div class="radio-group">${(q.options||[]).map(opt=>`<label class="radio-opt"><input type="checkbox" name="qi-${uid}" value="${esc(opt)}"> ${esc(opt)}</label>`).join('')}</div>`;
   if (q.type === 'mc')     return `<div class="radio-group">${(q.options||[]).map(opt=>`<label class="radio-opt"><input type="radio" name="qi-${uid}" value="${esc(opt)}"> ${esc(opt)}</label>`).join('')}</div>`;
   if (q.type === 'rating') return `<div class="star-row" id="stars-${uid}" data-max="${q.max||5}" data-val="0">${Array.from({length:q.max||5},(_,i)=>`<span class="star" data-v="${i+1}" onclick="setStar('${uid}',${i+1})">★</span>`).join('')}<span style="font-size:.8rem;color:var(--soft);margin-left:.5rem;" id="star-lbl-${uid}">0 / ${q.max||5}</span></div>`;
   return '';
@@ -4236,6 +4244,7 @@ async function submitSurveyResponse(sid) {
     const uid = `${sid}_${q.id}`;
     if (q.type === 'text')   { const el = document.getElementById(`qi-${uid}`); answers[q.id] = el ? el.value.trim() : ''; }
     else if (q.type === 'rating') { const row = document.getElementById(`stars-${uid}`); answers[q.id] = row ? +row.dataset.val : 0; }
+    else if (q.type === 'mc' && q.multi) { answers[q.id] = [...document.querySelectorAll(`input[name="qi-${uid}"]:checked`)].map(el => el.value); }
     else { const sel = document.querySelector(`input[name="qi-${uid}"]:checked`); answers[q.id] = sel ? sel.value : ''; }
   });
   const entry = { name, email, discord: name, answers, ts: Date.now() };
@@ -4260,8 +4269,8 @@ async function submitSurveyResponse(sid) {
     // Build a readable summary of their previous answers
     const prevLines = survey.questions.map(q => {
       const ans = prev.answers ? prev.answers[q.id] : undefined;
-      if (ans === undefined || ans === null || ans === '') return null;
-      const display = q.type === 'rating' ? `${'★'.repeat(+ans)}${'☆'.repeat(Math.max(0,(q.max||5)-(+ans)))} (${ans}/${q.max||5})` : String(ans);
+      if (ans === undefined || ans === null || ans === '' || (Array.isArray(ans) && !ans.length)) return null;
+      const display = q.type === 'rating' ? `${'★'.repeat(+ans)}${'☆'.repeat(Math.max(0,(q.max||5)-(+ans)))} (${ans}/${q.max||5})` : (Array.isArray(ans) ? ans.join(', ') : String(ans));
       return `${q.prompt}: ${display}`;
     }).filter(Boolean);
     const prevSummary = prevLines.length ? prevLines.join('\n') : '(no answers recorded)';
@@ -4332,7 +4341,7 @@ function renderMySurveyResponses() {
       const qa = (s.questions || []).map(q => {
         const ans = r.answers ? r.answers[q.id] : undefined;
         let shown;
-        if (ans === undefined || ans === '' || ans === null) shown = '<span style="color:var(--muted);font-style:italic;">No answer</span>';
+        if (ans === undefined || ans === '' || ans === null || (Array.isArray(ans) && !ans.length)) shown = '<span style="color:var(--muted);font-style:italic;">No answer</span>';
         else if (q.type === 'rating') {
           const max = q.max || 5, n = Math.max(0, Math.min(max, +ans || 0));
           shown = `<span class="pf-stars" aria-label="${n} out of ${max}">${'★'.repeat(n)}<span class="off">${'★'.repeat(max - n)}</span></span>`;
@@ -4390,6 +4399,25 @@ function _setSurveyBuilderMode(editMode) {
   }
 }
 
+// Copy whatever is typed in the builder into the questions array (by question id, so order doesn't matter)
+function _flushBuilderInputs() {
+  const c = document.getElementById('question-builder');
+  if (!c) return;
+  questions.forEach(q => {
+    const promptEl = c.querySelector(`#qblock-${q.id} .q-prompt-input`);
+    if (promptEl) q.prompt = promptEl.value;
+    if (q.type === 'mc') {
+      c.querySelectorAll(`#opts-${q.id} .opt-input`).forEach((el, oi) => { q.options[oi] = el.value; });
+      const multiEl = c.querySelector(`#qblock-${q.id} .q-multi-input`);
+      if (multiEl) q.multi = multiEl.checked;
+    }
+    if (q.type === 'rating') {
+      const sel = c.querySelector(`#qblock-${q.id} .rating-max-select`);
+      if (sel) q.max = +sel.value;
+    }
+  });
+}
+
 function addQ(type) {
   questions.push({ id: 'q' + Date.now(), type, prompt: '', options: type === 'mc' ? ['',''] : [], max: 5 });
   renderBuilder();
@@ -4397,36 +4425,37 @@ function addQ(type) {
 function renderBuilder() {
   const c = document.getElementById('question-builder');
   // Flush any live DOM values into the questions array before wiping the DOM
-  questions.forEach((q, i) => {
-    const promptEl = c.querySelector(`#qblock-${q.id} .q-prompt-input`);
-    if (promptEl) q.prompt = promptEl.value;
-    if (q.type === 'mc') {
-      c.querySelectorAll(`#opts-${q.id} .opt-input`).forEach((el, oi) => { q.options[oi] = el.value; });
-    }
-    if (q.type === 'rating') {
-      const sel = c.querySelector(`#qblock-${q.id} .rating-max-select`);
-      if (sel) q.max = +sel.value;
-    }
-  });
+  _flushBuilderInputs();
   c.innerHTML = '';
   questions.forEach((q, i) => {
     const div = document.createElement('div'); div.className = 'q-block'; div.id = `qblock-${q.id}`;
     let extra = '';
     if (q.type === 'mc') {
-      extra = `<div id="opts-${q.id}">${(q.options||[]).map((o,oi) => `<div class="option-row"><input type="text" class="opt-input" value="${esc(o)}" placeholder="Option ${oi+1}" oninput="questions[${i}].options[${oi}]=this.value"><button class="btn btn-sm btn-danger" onclick="rmOpt(${i},${oi})">✕</button></div>`).join('')}</div><button class="btn btn-sm btn-secondary" style="margin-top:.4rem;" onclick="addOpt(${i})">+ Option</button>`;
+      extra = `<div id="opts-${q.id}">${(q.options||[]).map((o,oi) => `<div class="option-row"><input type="text" class="opt-input" value="${esc(o)}" placeholder="Option ${oi+1}" oninput="questions[${i}].options[${oi}]=this.value"><button class="btn btn-sm btn-danger" onclick="rmOpt(${i},${oi})">✕</button></div>`).join('')}</div><button class="btn btn-sm btn-secondary" style="margin-top:.4rem;" onclick="addOpt(${i})">+ Option</button><label class="q-multi-row"><input type="checkbox" class="q-multi-input" ${q.multi ? 'checked' : ''} onchange="questions[${i}].multi=this.checked;renderBuilder()"> Allow more than one answer</label>`;
     }
     if (q.type === 'rating') {
       extra = `<div style="margin-top:.5rem;display:flex;align-items:center;gap:.75rem;"><label style="margin:0;white-space:nowrap;">Max rating:</label><select class="rating-max-select" onchange="questions[${i}].max=+this.value" style="width:90px;padding:.4rem;"><option value="5" ${q.max===5?'selected':''}>1–5</option><option value="10" ${q.max===10?'selected':''}>1–10</option></select></div>`;
     }
-    div.innerHTML = `<div class="q-block-header"><div class="q-num">${i+1}</div><div style="flex:1;"><input type="text" class="q-prompt-input" value="${esc(q.prompt)}" placeholder="Question prompt…" oninput="questions[${i}].prompt=this.value"></div><div class="q-type-badge">${q.type}</div><button class="btn btn-sm btn-danger" onclick="rmQ(${i})">✕</button></div>${extra}`;
+    const typeLabel = q.type === 'mc' ? (q.multi ? 'mc · pick any' : 'mc · pick one') : q.type;
+    div.innerHTML = `<div class="q-block-header"><div class="q-move"><button type="button" title="Move up" aria-label="Move question ${i+1} up" onclick="moveQ(${i},-1)" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" title="Move down" aria-label="Move question ${i+1} down" onclick="moveQ(${i},1)" ${i === questions.length - 1 ? 'disabled' : ''}>▼</button></div><div class="q-num">${i+1}</div><div style="flex:1;"><input type="text" class="q-prompt-input" value="${esc(q.prompt)}" placeholder="Question prompt…" oninput="questions[${i}].prompt=this.value"></div><div class="q-type-badge">${typeLabel}</div><button class="btn btn-sm btn-danger" onclick="rmQ(${i})">✕</button></div>${extra}`;
     c.appendChild(div);
   });
   if (_editingSurveyIndex === null) fbSet(DRAFT_REF, { title: v('survey-title'), questions });
 }
 function rmQ(i)        { questions.splice(i, 1); renderBuilder(); }
+function moveQ(i, dir) {
+  const j = i + dir;
+  if (j < 0 || j >= questions.length) return;
+  _flushBuilderInputs();
+  [questions[i], questions[j]] = [questions[j], questions[i]];
+  renderBuilder();
+  // keep the moved question in view
+  const el = document.getElementById(`qblock-${questions[j].id}`);
+  if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
 function addOpt(qi)    { questions[qi].options.push(''); renderBuilder(); }
 function rmOpt(qi, oi) { questions[qi].options.splice(oi, 1); renderBuilder(); }
-window.addQ = addQ; window.rmQ = rmQ; window.addOpt = addOpt; window.rmOpt = rmOpt;
+window.addQ = addQ; window.rmQ = rmQ; window.moveQ = moveQ; window.addOpt = addOpt; window.rmOpt = rmOpt;
 
 function editSurvey(i) {
   const survey = getSurveys()[i];
@@ -4467,18 +4496,7 @@ window.loadDraftSurvey = loadDraftSurvey;
 
 async function publishSurvey() {
   // Flush any live DOM values into the questions array before reading them
-  const c = document.getElementById('question-builder');
-  questions.forEach((q, i) => {
-    const promptEl = c.querySelector(`#qblock-${q.id} .q-prompt-input`);
-    if (promptEl) q.prompt = promptEl.value;
-    if (q.type === 'mc') {
-      c.querySelectorAll(`#opts-${q.id} .opt-input`).forEach((el, oi) => { q.options[oi] = el.value; });
-    }
-    if (q.type === 'rating') {
-      const sel = c.querySelector(`#qblock-${q.id} .rating-max-select`);
-      if (sel) q.max = +sel.value;
-    }
-  });
+  _flushBuilderInputs();
   const title = v('survey-title');
   if (!title) { showMsg('survey-builder-msg', 'Please add a survey title.', 'err'); return; }
   if (!questions.length) { showMsg('survey-builder-msg', 'Add at least one question.', 'err'); return; }
@@ -7703,7 +7721,7 @@ function downloadSurveyCSV(sid) {
     const d = r.ts ? new Date(r.ts) : null;
     const dateStr = d ? d.toLocaleDateString('en-US', {year:'numeric',month:'2-digit',day:'2-digit'}) : '';
     const timeStr = d ? d.toLocaleTimeString('en-US', {hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}) : '';
-    rows.push([r.name||'', r.email||'', ...survey.questions.map(q => r.answers[q.id]??''), dateStr, timeStr]);
+    rows.push([r.name||'', r.email||'', ...survey.questions.map(q => { const a = r.answers[q.id]; return Array.isArray(a) ? a.join('; ') : (a ?? ''); }), dateStr, timeStr]);
   });
   const slug = survey.title.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40);
   const filename = `survey_${slug}.csv`;
@@ -12582,7 +12600,7 @@ function downloadCSV(type) {
         const d = r.ts ? new Date(r.ts) : null;
         const dateStr = d ? d.toLocaleDateString('en-US', {year:'numeric',month:'2-digit',day:'2-digit'}) : '';
         const timeStr = d ? d.toLocaleTimeString('en-US', {hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}) : '';
-        rows.push([r.name||'', r.email||'', ...s.questions.map(q => r.answers[q.id]??''), dateStr, timeStr]);
+        rows.push([r.name||'', r.email||'', ...s.questions.map(q => { const a = r.answers[q.id]; return Array.isArray(a) ? a.join('; ') : (a ?? ''); }), dateStr, timeStr]);
       });
       rows.push([]);
     });
