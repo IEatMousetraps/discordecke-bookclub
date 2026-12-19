@@ -3224,8 +3224,45 @@ function levenshtein(a, b, maxDist) {
 // Build a unified identity map from ALL data sources.
 // Returns a Map: canonical-id → { displayName, email, aliases (Set of normId strings) }
 // canonical-id is normEmail if email known, else normId of first-seen discord.
+// True if this identity entry has ever been seen with this (normalized) email —
+// its main email, any other email it used, or one linked by an admin alias rule.
+function idHasEmail(e, ne) {
+  if (!ne || !e) return false;
+  if (e.email && normEmail(e.email) === ne) return true;
+  return !!(e.emails && e.emails.has(ne));
+}
+
+// Every key this person's records could be saved under (emails + discord names).
+function idAllKeys(e) {
+  if (!e) return [];
+  return [...new Set([normEmail(e.email || ''), ...(e.emails || []), ...(e.normIds || [])].filter(Boolean))];
+}
+
+// Merge reading-progress maps saved under several keys for one person.
+// On a conflict, the key with the most recent finish timestamp wins; preferKey
+// (the key the member is signed in with) always wins over the rest.
+function mergeProgressFor(keys, progress, preferKey) {
+  progress = progress || getReadingProgress();
+  const lastTs = m => Object.entries(m || {}).reduce((mx, [k, v]) => (k.endsWith('_ts') && typeof v === 'number' && v > mx) ? v : mx, 0);
+  const ks = [...new Set(keys.filter(k => k && progress[k]))]
+    .sort((a, b) => (a === preferKey) - (b === preferKey) || lastTs(progress[a]) - lastTs(progress[b]));
+  const out = {};
+  ks.forEach(k => Object.assign(out, progress[k]));
+  return out;
+}
+
+// One member's reading progress, gathered from every key that belongs to them.
+function progressForMember(discord, email, idMap, preferKey) {
+  idMap = idMap || buildIdentityMap();
+  const own = normEmail(email) || normId(discord);
+  const entry = _memberIdentityEntry(discord, email, idMap);
+  // No preferKey: the most recently used key wins conflicts (admin views, badges).
+  // With preferKey: the member's own signed-in key wins, since that's where their edits go.
+  return mergeProgressFor([preferKey, own, ...idAllKeys(entry)].filter(Boolean), getReadingProgress(), preferKey);
+}
+
 function buildIdentityMap() {
-  const map = new Map(); // canonicalId → { displayName, email, normIds: Set, ts }
+  const map = new Map(); // canonicalId → { displayName, email, emails: Set, normIds: Set, ts }
 
   // Helper: find existing entry by email or fuzzy discord match
   function findEntry(discord, email) {
@@ -3233,7 +3270,7 @@ function buildIdentityMap() {
     // 1. Email match (strongest)
     if (ne) {
       for (const [, e] of map) {
-        if (e.email && normEmail(e.email) === ne) return e;
+        if (idHasEmail(e, ne)) return e;
       }
     }
     // 2. Exact normalised discord match
@@ -3257,10 +3294,11 @@ function buildIdentityMap() {
     let entry = findEntry(discord, email);
     if (!entry) {
       const canonId = ne || nd;
-      entry = { canonId, displayName: discord, email: ne, normIds: new Set([nd]), ts: ts || 0 };
+      entry = { canonId, displayName: discord, email: ne, emails: new Set(ne ? [ne] : []), normIds: new Set([nd]), ts: ts || 0 };
       map.set(canonId, entry);
     } else {
       entry.normIds.add(nd);
+      if (ne) entry.emails.add(ne);
       if (ne && !entry.email) { entry.email = ne; }
       // Most recent discord name wins as display name
       if ((ts || 0) >= (entry.ts || 0)) { entry.displayName = discord; entry.ts = ts || 0; }
@@ -3303,6 +3341,19 @@ function buildIdentityMap() {
     if (d || r.email) upsertA(d, r.email, r.ts);
   }));
 
+  // Email alias rules also link that email to the member directly, so records that only
+  // ever carry the email (like reading progress) still find their owner.
+  aliases.forEach(rule => {
+    const fe = normEmail(rule.from || '');
+    if (!fe.includes('@')) return;
+    const rt = rule.to || '', nt = normId(rt), te = normEmail(rt);
+    let target = null;
+    for (const [, e] of map) {
+      if ((te.includes('@') && idHasEmail(e, te)) || e.normIds.has(nt) || normId(e.displayName) === nt) { target = e; break; }
+    }
+    if (target) target.emails.add(fe);
+  });
+
   return map;
 }
 
@@ -3313,7 +3364,7 @@ function resolveId(discord, email, identityMap) {
   const nd = normId(discord), ne = normEmail(email);
   if (ne) {
     for (const [, e] of identityMap) {
-      if (e.email && normEmail(e.email) === ne) return e.displayName;
+      if (idHasEmail(e, ne)) return e.displayName;
     }
   }
   for (const [, e] of identityMap) {
@@ -3338,7 +3389,7 @@ function resolveCanonKey(discord, email, identityMap) {
   if (!identityMap) return ne || nd || 'unknown';
   if (ne) {
     for (const [canonId, e] of identityMap) {
-      if (e.email && normEmail(e.email) === ne) return canonId;
+      if (idHasEmail(e, ne)) return canonId;
     }
   }
   for (const [canonId, e] of identityMap) {
@@ -6524,7 +6575,7 @@ function renderIdentitiesAdmin() {
     } else {
       rulesEl.innerHTML = aliases.map((r, i) => `
         <div style="display:flex;align-items:center;gap:.75rem;padding:.5rem .75rem;background:var(--cream);border-radius:6px;margin-bottom:.4rem;font-size:.82rem;">
-          <span style="flex:1;"><strong>${esc(r.from)}</strong> <span style="color:var(--soft);">→</span> <strong>${esc(r.to)}</strong></span>
+          <span style="flex:1;"><strong>${esc(r.from)}</strong> <span style="color:var(--soft);">→</span> <strong>${esc(r.to)}</strong>${r.auto ? ` <span style="font-size:.7rem;color:var(--soft);margin-left:.35rem;">added by the member at sign-in${r.ts ? ', ' + esc(new Date(r.ts).toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' })) : ''}</span>` : ''}</span>
           <button onclick="removeIdentityAlias(${i})" style="background:none;border:1px solid #d9534f;color:#d9534f;border-radius:4px;cursor:pointer;font-size:.72rem;padding:.2rem .5rem;">Remove</button>
         </div>`).join('');
     }
@@ -6537,10 +6588,12 @@ function renderIdentitiesAdmin() {
   if (!entries.length) { idEl.innerHTML = '<p style="font-size:.82rem;color:var(--soft);">No identities found.</p>'; return; }
   idEl.innerHTML = entries.map(e => {
     const aliases2 = [...e.normIds].filter(n => n !== normId(e.displayName));
+    const emails2  = [...(e.emails || [])].filter(x => x !== normEmail(e.email || ''));
     return `<div style="padding:.5rem .75rem;background:var(--cream);border-radius:6px;margin-bottom:.4rem;font-size:.82rem;">
       <strong>${esc(e.displayName)}</strong>
       ${e.email ? `<span style="color:var(--soft);margin-left:.5rem;">${esc(e.email)}</span>` : ''}
       ${aliases2.length ? `<div style="font-size:.72rem;color:var(--soft);margin-top:.15rem;">Also seen as: ${aliases2.map(a => `<em>${esc(a)}</em>`).join(', ')}</div>` : ''}
+      ${emails2.length ? `<div style="font-size:.72rem;color:var(--soft);margin-top:.15rem;">Also uses: ${emails2.map(a => `<em>${esc(a)}</em>`).join(', ')}</div>` : ''}
     </div>`;
   }).join('');
 }
@@ -6576,6 +6629,21 @@ async function removeIdentityAlias(idx) {
   renderIdentitiesAdmin();
 }
 window.removeIdentityAlias = removeIdentityAlias;
+
+// Link an email (seen only on reading progress) to an existing member via an alias rule
+async function adminLinkProgressEmail(email, memberName) {
+  const ne = normEmail(email);
+  if (!ne || !memberName) { alert('Choose a member first.'); return; }
+  if (!confirm(`Link ${ne} to ${memberName}?\n\nTheir reading progress saved under this email will count as ${memberName}'s everywhere. You can undo this by removing the rule in Admin → Identities.`)) return;
+  const aliases = [...(getSettings().identityAliases || [])];
+  if (!aliases.some(r => normEmail(r.from) === ne)) aliases.push({ from: ne, to: memberName });
+  showLoading('Linking…');
+  try { await fbSet(SETTINGS_REF, { identityAliases: aliases }); }
+  catch (err) { console.error('adminLinkProgressEmail failed:', err); alert('Linking failed: ' + (err && err.message ? err.message : 'unknown error')); }
+  finally { hideLoading(); }
+  if (typeof renderMemberDirectory === 'function') renderMemberDirectory();
+}
+window.adminLinkProgressEmail = adminLinkProgressEmail;
 
 // ════════════════════════════════════════════════════════
 // ADMIN — LIVE RESULTS VIEW
@@ -6734,7 +6802,7 @@ function renderAdminReadingProgress() {
     if (!memberKeys.has(k)) {
       let name = k;
       for (const [, e] of idMap) {
-        if ((e.email && normEmail(e.email) === k) || e.normIds.has(k)) { name = e.displayName; break; }
+        if (idHasEmail(e, k) || e.normIds.has(k)) { name = e.displayName; break; }
       }
       memberKeys.set(k, name);
     }
@@ -6769,7 +6837,7 @@ function renderAdminReadingProgress() {
   memberKeys.forEach((displayName, rawKey) => {
     let canonId = null;
     for (const [id, e] of idMap) {
-      if ((e.email && normEmail(e.email) === rawKey) || e.normIds.has(rawKey)) { canonId = id; break; }
+      if (idHasEmail(e, rawKey) || e.normIds.has(rawKey)) { canonId = id; break; }
     }
     if (!canonId) canonId = 'name:' + displayName.toLowerCase();
     if (!canonicalGroups.has(canonId)) canonicalGroups.set(canonId, { displayName, rawKeys: [] });
@@ -6780,8 +6848,7 @@ function renderAdminReadingProgress() {
   _adminPgRows = [];
   canonicalGroups.forEach(({ displayName, rawKeys }) => {
     // Merge progress across every raw key belonging to this identity
-    const mergedProgress = {};
-    rawKeys.forEach(rk => Object.assign(mergedProgress, progress[rk] || {}));
+    const mergedProgress = mergeProgressFor(rawKeys, progress);
     const bookStatuses = winnerBooks.map(wb => ({
       ...wb,
       status: mergedProgress[wb.bookId] || 'not-started',
@@ -7201,13 +7268,19 @@ function _doRenderMemberDirectory() {
       memberData[canonKey].unmatched = true;
     }
     const md = memberData[canonKey];
-    md.progress = { ...(md.progress || {}), ...memberProg };
     // Remember the exact key(s) the progress is saved under, and when it was last touched
     (md.progressKeys = md.progressKeys || []).push(memberKey);
     Object.entries(memberProg || {}).forEach(([k, v]) => {
       if (k.endsWith('_ts') && typeof v === 'number' && v > (md.progressLastTs || 0)) md.progressLastTs = v;
     });
   });
+  // Merge each person's progress across all their keys (most recently used key wins a conflict)
+  Object.values(memberData).forEach(md => {
+    if (md.progressKeys) md.progress = mergeProgressFor(md.progressKeys, allProgress);
+  });
+  // Members a stray card can be linked to
+  const _linkTargets = Object.values(memberData).filter(m => !m.unmatched).map(m => m.name)
+    .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
 
   // ── Append historical pool books to each member's suggestions ─────────────
   const idMap2 = buildIdentityMap();
@@ -7342,7 +7415,13 @@ function _doRenderMemberDirectory() {
           </div>
         </div>
         <div id="mdir-body-${safeKey}" style="display:none;padding:1rem;">
-          ${m.unmatched ? `<div style="font-size:.8rem;background:#fdf0ee;border:1px solid #e8c4bd;border-radius:6px;padding:.6rem .8rem;margin-bottom:1rem;line-height:1.5;">This card only has reading progress. It's saved under <strong>${(m.progressKeys||[]).map(k => k ? esc(k) : '(blank)').join(', ')}</strong>, which doesn't match any member's votes, suggestions or reviews.${m.progressLastTs ? ` Last finished-book update: ${esc(new Date(m.progressLastTs).toLocaleDateString(undefined, { year:'numeric', month:'short', day:'numeric' }))}.` : ''}</div>` : ''}
+          ${m.unmatched ? `<div style="font-size:.8rem;background:#fdf0ee;border:1px solid #e8c4bd;border-radius:6px;padding:.6rem .8rem;margin-bottom:1rem;line-height:1.5;">This card only has reading progress. It's saved under <strong>${(m.progressKeys||[]).map(k => k ? esc(k) : '(blank)').join(', ')}</strong>, which doesn't match any member's votes, suggestions or reviews.${m.progressLastTs ? ` Last finished-book update: ${esc(new Date(m.progressLastTs).toLocaleDateString(undefined, { year:'numeric', month:'short', day:'numeric' }))}.` : ''}
+            ${(m.progressKeys || []).some(k => k.includes('@')) ? `<div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin-top:.6rem;">
+              <label for="mdir-link-${safeKey}" style="font-size:.78rem;">This is:</label>
+              <select id="mdir-link-${safeKey}" style="font-size:.8rem;padding:.25rem .4rem;max-width:200px;"><option value="">Choose a member…</option>${_linkTargets.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select>
+              <button class="btn" style="font-size:.75rem;padding:.3rem .7rem;" onclick="adminLinkProgressEmail('${_jsAttr((m.progressKeys || []).find(k => k.includes('@')))}', document.getElementById('mdir-link-${safeKey}').value)">Link</button>
+            </div>
+            <div style="font-size:.72rem;color:var(--soft);margin-top:.3rem;">Linking adds an alias rule (Admin → Identities). Nothing is moved or deleted, and removing the rule undoes it.</div>` : ''}</div>` : ''}
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
 
             <div>
@@ -8371,7 +8450,7 @@ async function pfSetProgress(bookId, sel) {
   if (!_profileIdentity) return;
   _pfSyncIdentities();
   const status = sel.value;
-  const prev = (getReadingProgress()[_pgIdentity.key] || {})[bookId] || '';
+  const prev = progressForMember(_pgIdentity.discord, _pgIdentity.email, null, _pgIdentity.key)[bookId] || '';
   if (!status || prev === status) return;
   if (!(await confirmProgressChange(progressBookTitle(bookId), status))) { renderProgressTab(); return; }
   await writeProgress(bookId, status);
@@ -8427,7 +8506,7 @@ async function writeProgress(bookId, status) {
 
 async function setProgress(bookId, status, btn) {
   if (!_pgIdentity) return;
-  const prev = (getReadingProgress()[_pgIdentity.key] || {})[bookId] || 'not-started';
+  const prev = progressForMember(_pgIdentity.discord, _pgIdentity.email, null, _pgIdentity.key)[bookId] || 'not-started';
   if (prev === status) return;
   // Ask first, so a stray tap doesn't mark a book
   if (!(await confirmProgressChange(progressBookTitle(bookId), status))) return;
@@ -8713,6 +8792,7 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
   const archiveWinnersCache = _prebuilt.archiveWinners || null;
   const myName          = resolveId(discord, email, idMap);
   const myKey           = normEmail(email) || normId(discord);
+  const myProgress      = progressForMember(discord, email, idMap);
 
   let voted=0, suggestedMonths=0, reviewed=0, pickedWinner=0, suggestedTop3=0;
   let dnfCount=0, dnsCount=0, reviewsWithRating=0, surveysCompleted=0;
@@ -8774,7 +8854,7 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
       if (didSuggestPick) suggestedMonths++;
 
       // Reading progress still counts
-      const myProgressMap = allProgress[myKey]||{};
+      const myProgressMap = myProgress;
       winnerBooks.forEach(b => {
         if (myProgressMap[b.id] === 'finished') {
           finishedBookIds.add(String(b.id));
@@ -8796,7 +8876,7 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
           if (status==='chose-not-to-read') { dnsCount++; }
         }
       });
-      const finishedWinner = winnerBooks.some(b=>(allProgress[myKey]||{})[b.id]==='finished');
+      const finishedWinner = winnerBooks.some(b=>(myProgress)[b.id]==='finished');
       monthReadFinished.push(finishedWinner);
       // Do NOT push to monthVoted or monthAllRounder — month is invisible to those streaks
       // Do NOT touch pickedWinner / suggestedTop3 — no real competition took place
@@ -8858,7 +8938,7 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
     }
 
     // ── Reading progress on this month's winner ──
-    const myProgressMap = allProgress[myKey]||{};
+    const myProgressMap = myProgress;
 
     // Track all books currently marked finished (for monthly book badges — live status, no cutoff)
     winnerBooks.forEach(b => {
@@ -8889,7 +8969,7 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
     }
 
     // ── Reading streak ──
-    const finishedWinner = winnerBooks.some(b=>(allProgress[myKey]||{})[b.id]==='finished');
+    const finishedWinner = winnerBooks.some(b=>(myProgress)[b.id]==='finished');
     monthReadFinished.push(finishedWinner);
 
     // ── All-rounder streak — now correctly includes reviewed ──
@@ -9047,7 +9127,7 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
   archiveWinners.forEach(({winnerBooks:winnerBooks3}) => {
     winnerBooks3.forEach(b => {
       if (!b.genre) return;
-      const status = (allProgress[myKey]||{})[b.id];
+      const status = (myProgress)[b.id];
       if (status !== 'finished') return;
       b.genre.split('/').map(g=>g.trim()).filter(Boolean).forEach(g => {
         genreFinishCounts[g] = (genreFinishCounts[g]||0)+1;
@@ -9133,7 +9213,7 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
     if (!yearFinish[year]) yearFinish[year] = { total:0, finished:0 };
     yearFinish[year].total += winnerBooks.length;
     winnerBooks.forEach(b => {
-      if ((allProgress[myKey]||{})[b.id]==='finished') yearFinish[year].finished++;
+      if ((myProgress)[b.id]==='finished') yearFinish[year].finished++;
     });
   });
   coverToCover = Object.values(yearFinish).some(y => y.total >= 10 && y.finished >= y.total);
@@ -9448,6 +9528,10 @@ async function loadProfile() {
   if (!email && !discord) { showMsg('profile-identity-msg', 'Please enter your email or Discord username.', 'err'); return; }
   if (!email) { showMsg('profile-identity-msg', 'Please enter your email address.', 'err'); return; }
   if (!discord) { showMsg('profile-identity-msg', 'Please enter your Discord username.', 'err'); return; }
+  if (!(await checkNewEmailForMember(email, discord))) {
+    showMsg('profile-identity-msg', 'No problem. Double-check your email and try again.', 'err');
+    return;
+  }
   _profileIdentity = { email, discord, key: pgKey(email, discord) };
   // Sync to existing identity vars so all sub-tab functions work
   _pgIdentity = _profileIdentity;
@@ -9458,6 +9542,38 @@ async function loadProfile() {
   renderProfileTab();
 }
 window.loadProfile = loadProfile;
+
+// Sign-in check: a Discord name the club knows, with an email it has never seen for them.
+// Usually a typo or a second address. Ask before saving anything under it; if it really is
+// theirs, link it to them (alias rule) so their records stay together.
+function _maskEmail(e) {
+  const [u, d] = String(e || '').split('@');
+  if (!d) return '';
+  return (u.length <= 2 ? u.charAt(0) : u.slice(0, 2)) + '•••@' + d;
+}
+async function checkNewEmailForMember(email, discord) {
+  const ne = normEmail(email), nd = normId(discord);
+  if (!ne || !nd) return true;
+  const idMap = buildIdentityMap();
+  const all = [...idMap.values()];
+  if (all.some(e => idHasEmail(e, ne))) return true;          // email already known
+  const entry = all.find(e => e.normIds.has(nd));               // exact Discord match only
+  if (!entry || !entry.email) return true;                      // new member, nothing to compare
+  const ok = await dbcConfirm(
+    `Is ${email.trim()} a new email for you?`,
+    `We have ${entry.displayName} with a different email (${_maskEmail(entry.email)}). If this is your new or second email, we'll keep your records together. If it's a typo, pick Cancel and fix it.`,
+    'Yes, it\'s my email'
+  );
+  if (!ok) return false;
+  try {
+    const aliases = [...(getSettings().identityAliases || [])];
+    if (!aliases.some(r => normEmail(r.from) === ne)) {
+      aliases.push({ from: ne, to: entry.displayName, auto: true, ts: Date.now() });
+      await fbSet(SETTINGS_REF, { identityAliases: aliases });
+    }
+  } catch (err) { console.warn('Could not save email link:', err); }
+  return true;
+}
 
 // ── Shared numbers (Profile header + Home stats line use the same ones) ──
 function pfMe() {
@@ -9482,7 +9598,7 @@ function pfArchiveYear(a) {
 }
 // Every club book (each archived month's winner or co-winners, bonus books too), with this member's status and review
 function pfBooks(me) {
-  const progress = (getReadingProgress()[me.key]) || {};
+  const progress = progressForMember(me.discord, me.email, me.idMap, me.key);
   const reviews = getReviews();
   const out = [];
   getArchiveWinners().forEach(({ archive: a, winnerBooks }) => {
@@ -10331,7 +10447,7 @@ window.renderAdminBadgeManager = renderAdminBadgeManager;
 // slightly different discord spelling, doesn't show up twice.
 function _memberIdentityEntry(discord, email, idMap) {
   const nd = normId(discord), ne = normEmail(email);
-  if (ne) for (const [, e] of idMap) if (e.email && normEmail(e.email) === ne) return e;
+  if (ne) for (const [, e] of idMap) if (idHasEmail(e, ne)) return e;
   for (const [, e] of idMap) if (e.normIds.has(nd)) return e;
   if (nd.length >= 4) for (const [, e] of idMap) for (const al of e.normIds) if (al.length >= 4 && levenshtein(nd, al, 2) <= 2) return e;
   return null;
@@ -21187,7 +21303,7 @@ function homeNowCard(id, me) {
     return `<div class="hm-card o-now">${meet ? `<div class="hm-lbl">Next meeting</div>${meet}` : ''}${upNext}</div>`;
   }
   const isDual = books.length > 1;
-  const progress = id ? (getReadingProgress()[id.key] || {}) : {};
+  const progress = id ? progressForMember(id.discord, id.email, null, id.key) : {};
   const blocks = books.map(b => {
     const cur = progress[b.id] || 'not-started';
     let body = '', dropdown = '';
@@ -21230,7 +21346,7 @@ function homeUpNextHtml(cur, id) {
   if (!up || !books.length) return '';
   const mo = homeMonthOnly(up);
   const when = mo ? `${mo.slice(0, 3)} 1` : 'next month';
-  const progress = id ? (getReadingProgress()[id.key] || {}) : {};
+  const progress = id ? progressForMember(id.discord, id.email, null, id.key) : {};
   const curBooks = homeWinners(cur);
   const curMo = homeMonthOnly(cur);
   const doneCur = !!id && (!curBooks.length || curBooks.every(b => HOME_DONE_STATUSES.includes(progress[b.id])));
@@ -21262,7 +21378,7 @@ async function homeSetProgress(bookId, status) {
   const id = _profileIdentity;
   if (!id) return;
   if (!_pgIdentity) _pgIdentity = id;
-  const prev = (getReadingProgress()[_pgIdentity.key] || {})[bookId] || 'not-started';
+  const prev = progressForMember(_pgIdentity.discord, _pgIdentity.email, null, _pgIdentity.key)[bookId] || 'not-started';
   if (prev === status) return;
   if (!(await confirmProgressChange(progressBookTitle(bookId), status))) { renderHome(); return; }
   await writeProgress(bookId, status);
