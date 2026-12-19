@@ -7197,8 +7197,16 @@ function _doRenderMemberDirectory() {
     if (!memberData[canonKey]) {
       const name = resolveId(guessDiscord, guessEmail, idMap) || guessDiscord || guessEmail;
       getOrCreate(canonKey, name, guessEmail);
+      // Progress-only card: this saved key didn't match anyone's votes, suggestions or reviews
+      memberData[canonKey].unmatched = true;
     }
-    memberData[canonKey].progress = { ...(memberData[canonKey].progress || {}), ...memberProg };
+    const md = memberData[canonKey];
+    md.progress = { ...(md.progress || {}), ...memberProg };
+    // Remember the exact key(s) the progress is saved under, and when it was last touched
+    (md.progressKeys = md.progressKeys || []).push(memberKey);
+    Object.entries(memberProg || {}).forEach(([k, v]) => {
+      if (k.endsWith('_ts') && typeof v === 'number' && v > (md.progressLastTs || 0)) md.progressLastTs = v;
+    });
   });
 
   // ── Append historical pool books to each member's suggestions ─────────────
@@ -7326,7 +7334,7 @@ function _doRenderMemberDirectory() {
       return `<div style="border:1px solid var(--border);border-radius:8px;margin-bottom:.6rem;overflow:hidden;">
         <div onclick="toggleMemberCard('${safeKey}')" style="display:flex;align-items:center;gap:.75rem;padding:.75rem 1rem;cursor:pointer;background:var(--cream);user-select:none;">
           <span id="mdir-chevron-${safeKey}" style="font-size:.85rem;color:var(--soft);flex-shrink:0;">▸</span>
-          <div style="flex:1;font-weight:500;font-size:.92rem;">${esc(m.name)}</div>
+          <div style="flex:1;font-weight:500;font-size:.92rem;">${esc(m.name)}${m.unmatched ? `<div style="font-weight:400;font-size:.75rem;color:#c0392b;margin-top:.15rem;">Reading progress saved under: ${(m.progressKeys||[]).map(k => k ? esc(k) : '(blank)').join(', ')}</div>` : ''}</div>
           <div style="display:flex;gap:1rem;font-size:.75rem;color:var(--soft);">
             <span title="Months voted">🗳️ ${voted}</span>
             <span title="Books suggested">📚 ${suggested}</span>
@@ -7334,6 +7342,7 @@ function _doRenderMemberDirectory() {
           </div>
         </div>
         <div id="mdir-body-${safeKey}" style="display:none;padding:1rem;">
+          ${m.unmatched ? `<div style="font-size:.8rem;background:#fdf0ee;border:1px solid #e8c4bd;border-radius:6px;padding:.6rem .8rem;margin-bottom:1rem;line-height:1.5;">This card only has reading progress. It's saved under <strong>${(m.progressKeys||[]).map(k => k ? esc(k) : '(blank)').join(', ')}</strong>, which doesn't match any member's votes, suggestions or reviews.${m.progressLastTs ? ` Last finished-book update: ${esc(new Date(m.progressLastTs).toLocaleDateString(undefined, { year:'numeric', month:'short', day:'numeric' }))}.` : ''}</div>` : ''}
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
 
             <div>
