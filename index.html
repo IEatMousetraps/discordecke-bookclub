@@ -11445,6 +11445,16 @@ function openEditArchiveBook(label, bookId) {
   form.style.display = '';
   // Pass label encoded into the save call
   form.innerHTML = editBookCard(book, `saveArchiveBook.bind(null,'${label.replace(/'/g,"\\'")}')`, 'cancelEditArchiveBook', 'archive');
+  // Bonus books: let the admin rename the archive label right here
+  // (saveArchiveBook moves reviews + badge labels along with it)
+  if (archive.bonusBook) {
+    const card = form.querySelector('.card');
+    if (card) card.insertAdjacentHTML('afterbegin', `<div class="f-group" style="margin-bottom:.5rem;">
+      <label>Archive Label</label>
+      <input type="text" id="eb-${bookId}-arclabel" value="${esc(archive.label)}" placeholder="e.g. Bonus Book: Open" style="font-size:.85rem;padding:.4rem .7rem;">
+      <div style="font-size:.72rem;color:var(--soft);margin-top:.25rem;">Renaming moves this book's reviews and badge with it.</div>
+    </div>`);
+  }
   // Rebind save button with label
   const saveBtn = form.querySelector('button');
   if (saveBtn) saveBtn.setAttribute('onclick', `saveArchiveBook('${label.replace(/'/g,"\\'")}','${bookId}','eb-${bookId}')`);
@@ -11467,6 +11477,13 @@ async function saveArchiveBook(label, bookId, uid) {
   const aPagesFormat = (document.getElementById(uid+'-pagesFormat')?.value||'').trim();
   const aPageCount  = aPagesRaw ? parseInt(aPagesRaw, 10) : null;
   if (!title || !author) { showMsg(uid+'-msg','Title and author are required.','err'); return; }
+  const labelEl = document.getElementById(uid+'-arclabel');
+  const newLabel = labelEl ? labelEl.value.trim() : label;
+  if (!newLabel) { showMsg(uid+'-msg','Archive label can\'t be blank.','err'); return; }
+  const renaming = newLabel !== label;
+  if (renaming && getArchives().some(a => a.label === newLabel)) {
+    showMsg(uid+'-msg', `Another archive already uses the label "${esc(newLabel)}". Pick a different one.`, 'err'); return;
+  }
   showLoading('Saving…');
   const archives = JSON.parse(JSON.stringify(getArchives()));
   const arcIdx = archives.findIndex(a => a.label === label);
@@ -11493,10 +11510,41 @@ async function saveArchiveBook(label, bookId, uid) {
   });
   books[bIdx].suggesters = nb.suggesters;
   archives[arcIdx].books = books;
-  await fbSet(ARCHIVES_REF, { list: archives });
+  try {
+    if (renaming) {
+      archives[arcIdx].label = newLabel;
+      // Reviews are keyed by archive label (and store it in .month) — move them over
+      const reviews = JSON.parse(JSON.stringify(getReviews()));
+      if (reviews[label]) {
+        const moved = reviews[label].map(r => ({ ...r, month: newLabel }));
+        reviews[newLabel] = (reviews[newLabel] || []).concat(moved);
+        delete reviews[label];
+      }
+      await fbSetFull(ARCHIVES_REF, { list: archives });
+      await fbSetFull(REVIEWS_REF, { map: reviews });
+      // Monthly book badges match by bookId; their monthLabel is display/sort only, but keep it in step
+      const cfg = JSON.parse(JSON.stringify(getBadgeConfig()));
+      let badgeChanged = false;
+      (cfg.monthlyBookBadges || []).forEach(mb => { if (mb.monthLabel === label) { mb.monthLabel = newLabel; badgeChanged = true; } });
+      if (badgeChanged) await fbSetFull(BADGE_CONFIG_REF, cfg);
+    } else {
+      await fbSet(ARCHIVES_REF, { list: archives });
+    }
+  } catch (err) {
+    console.error('saveArchiveBook failed:', err);
+    hideLoading();
+    showMsg(uid+'-msg', 'Save failed: ' + (err && err.message ? err.message : 'unknown error'), 'err');
+    return;
+  }
   hideLoading();
   cancelEditArchiveBook();
-  renderEditArchiveBooks(label);
+  if (renaming) {
+    renderEditBooksTab(); // rebuild the month dropdown with the new label
+    const sel = document.getElementById('edit-archive-month-sel');
+    if (sel) sel.value = newLabel;
+    if (typeof renderRenameArchiveSelect === 'function') renderRenameArchiveSelect();
+  }
+  renderEditArchiveBooks(newLabel);
 }
 window.saveArchiveBook = saveArchiveBook;
 
@@ -12980,9 +13028,10 @@ function buildMemberBoard(cfg, memberKey) {
 window.qaDrawerCheck = function() {
   const title  = document.getElementById('qa-bk-title')?.value.trim() || '';
   const author = document.getElementById('qa-bk-author')?.value.trim() || '';
+  const ansEl  = document.getElementById('qa-bk-answer');
   const btn = document.getElementById('qa-claim-btn');
   if (!btn) return;
-  const ok = !!(title && author);
+  const ok = ansEl ? !!ansEl.value.trim() : !!(title && author);
   btn.disabled = !ok;
   btn.style.opacity = ok ? '1' : '0.4';
   btn.style.cursor  = ok ? 'pointer' : 'not-allowed';
@@ -18424,10 +18473,12 @@ function renderBingoCard(container, cfg, card, memberKey) {
   if (_qaOpenDrawer !== null && _qaOpenDrawer !== FREE_INDEX && !isSubmitted) {
     const cell = board[_qaOpenDrawer];
     const bk = bkGet(books, _qaOpenDrawer) || {};
-    const hasBook = !!(bk.title && bk.title.trim() && bk.author && bk.author.trim());
+    const inp = qaSlotInput(cfg, _qaOpenDrawer, board);
+    const isText = inp.type === 'text';
+    const hasBook = isText ? !!(bk.answer && bk.answer.trim()) : !!(bk.title && bk.title.trim() && bk.author && bk.author.trim());
     html += `<div class="qa-book-drawer" id="qa-drawer">
-      <div class="qa-drawer-title">📖 Book for: <em>${esc(cell.prompt)}</em></div>
-      <p style="font-size:.75rem;color:var(--soft);margin-bottom:.6rem;">A title and author are required before marking this square complete.</p>
+      <div class="qa-drawer-title">${isText ? '✏️ Answer for' : '📖 Book for'}: <em>${esc(cell.prompt)}</em></div>
+      ${_qaDrawerFields(inp, bk) || `<p style="font-size:.75rem;color:var(--soft);margin-bottom:.6rem;">A title and author are required before marking this square complete.</p>
       <div class="qa-drawer-grid">
         <div class="f-group"><label>Book Title <span style="color:var(--red);">*</span></label>
           <input type="text" id="qa-bk-title" value="${esc(bk.title||'')}" placeholder="Title…" oninput="qaDrawerCheck()">
@@ -18435,10 +18486,10 @@ function renderBingoCard(container, cfg, card, memberKey) {
         <div class="f-group"><label>Author <span style="color:var(--red);">*</span></label>
           <input type="text" id="qa-bk-author" value="${esc(bk.author||'')}" placeholder="Author…" oninput="qaDrawerCheck()">
         </div>
-      </div>
+      </div>`}
       <div class="qa-drawer-actions">
         ${claimed[_qaOpenDrawer]
-          ? `<button class="btn btn-primary btn-sm" onclick="qaSaveBook(${_qaOpenDrawer})">💾 Save Book</button>
+          ? `<button class="btn btn-primary btn-sm" onclick="qaSaveBook(${_qaOpenDrawer})">💾 Save ${isText ? 'Answer' : 'Book'}</button>
              <button class="btn btn-secondary btn-sm" onclick="qaUnclaim(${_qaOpenDrawer})">↩ Undo Claim</button>`
           : `<button class="btn btn-primary btn-sm" id="qa-claim-btn" onclick="qaClaimCell(${_qaOpenDrawer})" ${hasBook ? '' : 'disabled style="opacity:.4;cursor:not-allowed;"'}>✓ Mark Complete & Save</button>`}
         <button class="btn btn-secondary btn-sm" onclick="qaCloseDrawer()">✕ Close</button>
@@ -18478,7 +18529,9 @@ function renderBingoCard(container, cfg, card, memberKey) {
         idx: i,
         prompt: board[i] ? board[i].prompt : '',
         title:  (bk && bk.title)  ? bk.title.trim()  : '',
-        author: (bk && bk.author) ? bk.author.trim() : ''
+        author: (bk && bk.author) ? bk.author.trim() : '',
+        answer: qaIsAnswer(bk) ? bk.answer.trim() : '',
+        isText: qaSlotInput(cfg, i, board).type === 'text'
       });
     }
     const titleCount = {};
@@ -18490,7 +18543,7 @@ function renderBingoCard(container, cfg, card, memberKey) {
     const _bkLimit = qaMaxBookUses(cfg, 'bingo');
     const hasDupe = _bkLimit > 0 && Object.values(titleCount).some(c => c > _bkLimit);
     const claimedCount = logEntries.length;
-    const missingBook  = logEntries.filter(e => !e.title).length;
+    const missingBook  = logEntries.filter(e => !e.title && !e.answer).length;
 
     html += '<div style="margin-top:1.25rem;padding:1rem;background:var(--cream);border:1px solid var(--border);border-radius:8px;">' +
       '<div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--soft);margin-bottom:.6rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.4rem;">' +
@@ -18508,13 +18561,13 @@ function renderBingoCard(container, cfg, card, memberKey) {
       }
       if (missingBook > 0) {
         html += '<div style="padding:.45rem .8rem;background:#fff8e1;border:1px solid #f0b429;border-radius:6px;font-size:.8rem;color:#7a5800;margin-bottom:.65rem;">' +
-          '📖 ' + missingBook + ' claimed square' + (missingBook !== 1 ? 's' : '') + ' still need' + (missingBook === 1 ? 's' : '') + ' a book entry.' +
+          '📖 ' + missingBook + ' claimed square' + (missingBook !== 1 ? 's' : '') + ' still need' + (missingBook === 1 ? 's' : '') + ' a book or answer.' +
           '</div>';
       }
       html += '<div style="display:flex;flex-direction:column;gap:.3rem;">';
       logEntries.forEach(e => {
         const isDupe   = _bkLimit > 0 && e.title && titleCount[e.title.toLowerCase()] > _bkLimit;
-        const missing  = !e.title;
+        const missing  = !e.title && !e.answer;
         const rowBg    = isDupe   ? 'background:#fce4ec;border:1.5px solid var(--red);'
                        : missing  ? 'background:#fff8e1;border:1px solid #f0c040;'
                        : 'background:var(--card);border:1px solid var(--border);';
@@ -18523,7 +18576,9 @@ function renderBingoCard(container, cfg, card, memberKey) {
                        : missing  ? 'color:#9a6a00;font-style:italic;'
                        : 'color:var(--ink);';
         const authClr  = isDupe ? 'color:#c0392b;' : 'color:var(--soft);';
-        const bookLabel = missing ? 'No book entered yet' : '\u{1f4da} ' + esc(e.title);
+        const bookLabel = missing ? (e.isText ? 'No answer entered yet' : 'No book entered yet')
+                        : e.answer ? '\u270f\ufe0f <em>' + esc(e.answer) + '</em>'
+                        : '\u{1f4da} ' + esc(e.title);
         const authHtml  = (!missing && e.author) ? '<span style="font-weight:400;' + authClr + '"> \u2014 ' + esc(e.author) + '</span>' : '';
         const dupeHtml  = isDupe ? '<span style="font-size:.7rem;font-weight:700;color:var(--red);flex-shrink:0;">\xd7 ' + titleCount[e.title.toLowerCase()] + ' uses!</span>' : '';
         html += '<div style="display:flex;align-items:baseline;gap:.5rem;padding:.35rem .5rem;border-radius:5px;' + rowBg + '">' +
@@ -18607,7 +18662,8 @@ function renderPassportCard(container, cfg, card, memberKey) {
       <div class="stamp-icon">${esc(stamp.icon || '📖')}</div>
       <div class="stamp-name">${esc(stamp.name)}</div>
       <div class="stamp-desc">${esc(stamp.description || '')}</div>
-      ${bk.title ? `<div style="font-size:.6rem;color:var(--gold);margin-top:.2rem;line-height:1.2;">📚 ${esc(bk.title)}</div>` : ''}
+      ${bk.title ? `<div style="font-size:.6rem;color:var(--gold);margin-top:.2rem;line-height:1.2;">📚 ${esc(bk.title)}</div>`
+        : qaIsAnswer(bk) ? `<div style="font-size:.6rem;color:var(--gold);margin-top:.2rem;line-height:1.2;">✏️ ${esc(bk.answer.length > 40 ? bk.answer.slice(0, 40) + '…' : bk.answer)}</div>` : ''}
       <div class="stamp-check"></div>
     </div>`;
   }
@@ -18618,10 +18674,12 @@ function renderPassportCard(container, cfg, card, memberKey) {
     const stamp = stamps[_qaOpenDrawer] || { name: `Stamp ${_qaOpenDrawer+1}` };
     const bk = bkGet(books, _qaOpenDrawer) || {};
     const isClaimed = claimed[_qaOpenDrawer];
-    const hasBook = !!(bk.title && bk.title.trim() && bk.author && bk.author.trim());
+    const inp = qaSlotInput(cfg, _qaOpenDrawer);
+    const isText = inp.type === 'text';
+    const hasBook = isText ? !!(bk.answer && bk.answer.trim()) : !!(bk.title && bk.title.trim() && bk.author && bk.author.trim());
     html += `<div class="qa-book-drawer" id="qa-drawer">
-      <div class="qa-drawer-title">📖 Book for: <em>${esc(stamp.name)}</em></div>
-      <p style="font-size:.75rem;color:var(--soft);margin-bottom:.6rem;">A title and author are required before collecting this stamp.</p>
+      <div class="qa-drawer-title">${isText ? '✏️ Answer for' : '📖 Book for'}: <em>${esc(stamp.name)}</em></div>
+      ${_qaDrawerFields(inp, bk) || `<p style="font-size:.75rem;color:var(--soft);margin-bottom:.6rem;">A title and author are required before collecting this stamp.</p>
       <div class="qa-drawer-grid">
         <div class="f-group"><label>Book Title <span style="color:var(--red);">*</span></label>
           <input type="text" id="qa-bk-title" value="${esc(bk.title||'')}" placeholder="Title…" oninput="qaDrawerCheck()">
@@ -18629,10 +18687,10 @@ function renderPassportCard(container, cfg, card, memberKey) {
         <div class="f-group"><label>Author <span style="color:var(--red);">*</span></label>
           <input type="text" id="qa-bk-author" value="${esc(bk.author||'')}" placeholder="Author…" oninput="qaDrawerCheck()">
         </div>
-      </div>
+      </div>`}
       <div class="qa-drawer-actions">
         ${isClaimed
-          ? `<button class="btn btn-primary btn-sm" onclick="qaPassportSaveBook(${_qaOpenDrawer})">💾 Save Book</button>
+          ? `<button class="btn btn-primary btn-sm" onclick="qaPassportSaveBook(${_qaOpenDrawer})">💾 Save ${isText ? 'Answer' : 'Book'}</button>
              <button class="btn btn-secondary btn-sm" onclick="qaUnclaim(${_qaOpenDrawer})">↩ Undo Stamp</button>`
           : `<button class="btn btn-primary btn-sm" id="qa-claim-btn" onclick="qaClaimStamp(${_qaOpenDrawer})" ${hasBook ? '' : 'disabled style="opacity:.4;cursor:not-allowed;"'}>✦ Collect Stamp & Save</button>`}
         <button class="btn btn-secondary btn-sm" onclick="qaCloseDrawer()">✕ Close</button>
@@ -18766,9 +18824,10 @@ window.qaPrintBingo = function(prefill) {
       cells += `<div class="bcell">
         <div class="cn">${i+1}</div>
         <div class="cp">${_qaEscHtml(cell.prompt)}</div>
-        <div class="bk">
-          <div class="bkl">Book</div><div class="bkline">${prefill && bk.title ? _qaEscHtml(bk.title) : ''}</div>
-          <div class="bkl">Author</div><div class="bkline">${prefill && bk.author ? _qaEscHtml(bk.author) : ''}</div>
+        <div class="bk">${(() => { const inp = qaSlotInput(cfg, i, board); return inp.type === 'text'
+          ? `<div class="bkl">${_qaEscHtml(inp.question || 'Answer')}</div><div class="bkline">${prefill && bk.answer ? _qaEscHtml(bk.answer) : ''}</div><div class="bkline"></div>`
+          : `<div class="bkl">Book</div><div class="bkline">${prefill && bk.title ? _qaEscHtml(bk.title) : ''}</div>
+          <div class="bkl">Author</div><div class="bkline">${prefill && bk.author ? _qaEscHtml(bk.author) : ''}</div>`; })()}
         </div>
         <div class="chk"><div class="chkbox">${prefill && claimed[i] ? '&#10003;' : ''}</div></div>
       </div>`;
@@ -18841,9 +18900,11 @@ window.qaPrintPassport = function(prefill) {
       <div class="sh"><span class="sn">Stamp ${i+1}</span>${isBonus?'<span class="btag">Bonus</span>':''}</div>
       <div class="stamp-name">${_qaEscHtml(s.name)}</div>
       ${s.description ? `<div class="stamp-desc">${_qaEscHtml(s.description)}</div>` : ''}
-      <div class="sfields">
-        <div class="sf"><label>Book title</label><div class="sl">${prefill && bk.title ? _qaEscHtml(bk.title) : ''}</div></div>
-        <div class="sf"><label>Author</label><div class="sl">${prefill && bk.author ? _qaEscHtml(bk.author) : ''}</div></div>
+      <div class="sfields">${s.inputType === 'text'
+        ? `<div class="sf"><label>${_qaEscHtml(s.question || 'Answer')}</label><div class="sl">${prefill && bk.answer ? _qaEscHtml(bk.answer) : ''}</div></div>
+        <div class="sf"><label>&nbsp;</label><div class="sl"></div></div>`
+        : `<div class="sf"><label>Book title</label><div class="sl">${prefill && bk.title ? _qaEscHtml(bk.title) : ''}</div></div>
+        <div class="sf"><label>Author</label><div class="sl">${prefill && bk.author ? _qaEscHtml(bk.author) : ''}</div></div>`}
       </div>
       <div class="sfooter"><span>Claimed</span><div class="chkbox">${isClaimed ? '&#10003;' : ''}</div></div>
     </div>`;
@@ -18881,6 +18942,58 @@ const _qaPendingBooks = {}; // memberKey -> { "idx": { title, author } }  (strin
 function bkGet(books, idx) {
   if (!books) return null;
   return books[String(idx)] || books[idx] || null;
+}
+
+// ── What members fill in per square/stamp ─────────────
+// 'book' (default): title + author. 'text': one short answer to a question the admin writes.
+// Bingo: cfg.promptInputs is an array parallel to cfg.prompts (matched by the prompt's text,
+// since member boards are shuffled). Passport: stamp.inputType / stamp.question.
+function qaSlotInput(cfg, idx, board) {
+  if (!cfg) return { type: 'book' };
+  if ((cfg.mode || 'bingo') === 'bingo') {
+    const cell = board && board[idx];
+    if (!cell || cell.isFree) return { type: 'book' };
+    const prompt = (cell.prompt || '').trim();
+    const pi = (cfg.prompts || []).findIndex(p => (p || '').trim() === prompt && prompt);
+    const t = pi >= 0 ? (cfg.promptInputs || [])[pi] : null;
+    return t && t.type === 'text' ? { type: 'text', question: t.question || '' } : { type: 'book' };
+  }
+  const st = (cfg.passportStamps || [])[idx];
+  return st && st.inputType === 'text' ? { type: 'text', question: st.question || '' } : { type: 'book' };
+}
+function qaEntryFilled(bk) {
+  return !!(bk && ((bk.title && bk.title.trim()) || (bk.answer && bk.answer.trim())));
+}
+function qaIsAnswer(bk) { return !!(bk && bk.answer && !(bk.title && bk.title.trim())); }
+// Plain text for CSV / prints: "Title — Author" or the short answer
+function qaEntryText(bk) {
+  if (!bk) return '';
+  if (qaIsAnswer(bk)) return bk.answer.trim();
+  return bk.title ? bk.title.trim() + (bk.author && bk.author.trim() ? ' — ' + bk.author.trim() : '') : '';
+}
+// HTML line for admin views
+function qaEntryHtml(bk) {
+  if (qaIsAnswer(bk)) return `<div style="font-size:.9rem;">✏️ <em>${esc(bk.answer.trim())}</em></div>`;
+  if (bk && bk.title) return `<div style="font-size:.9rem;"><strong>📚 ${esc(bk.title)}</strong>${bk.author ? `<span style="color:var(--soft);"> — ${esc(bk.author)}</span>` : ''}</div>`;
+  return '';
+}
+// Read the open drawer's fields into an entry ({title, author} or {answer}); null if empty
+function _qaReadDrawerEntry() {
+  const ans = document.getElementById('qa-bk-answer');
+  if (ans) { const a = (ans.value || '').trim(); return a ? { answer: a } : null; }
+  const title  = (document.getElementById('qa-bk-title')?.value || '').trim();
+  const author = (document.getElementById('qa-bk-author')?.value || '').trim();
+  return (title || author) ? { title, author } : null;
+}
+// The drawer's input fields for one square/stamp
+function _qaDrawerFields(inp, bk) {
+  if (inp.type === 'text') {
+    return `<p style="font-size:.75rem;color:var(--soft);margin-bottom:.6rem;">Answer the question below to complete this one. No book needed.</p>
+      <div class="f-group"><label>${esc(inp.question || 'Your answer')} <span style="color:var(--red);">*</span></label>
+        <textarea id="qa-bk-answer" rows="2" placeholder="Your answer…" oninput="qaDrawerCheck()">${esc(bk.answer || '')}</textarea>
+      </div>`;
+  }
+  return null;
 }
 
 function _qaMergedCard(card, memberKey) {
@@ -19000,14 +19113,13 @@ window.qaClaimCell = function(idx) {
   const claimed = [...(s.card.claimed || Array(25).fill(false).map((_,i)=>i===FREE_INDEX))];
   claimed[idx]  = true;
   // Grab book fields from the open drawer and save them at the same time
-  const title  = (document.getElementById('qa-bk-title')?.value || '').trim();
-  const author = (document.getElementById('qa-bk-author')?.value || '').trim();
+  const entry = _qaReadDrawerEntry();
   const sidx = String(idx);
   const books = Object.assign({}, s.card.books || {});
-  if (title || author) {
+  if (entry) {
     if (!_qaPendingBooks[s.key]) _qaPendingBooks[s.key] = {};
-    _qaPendingBooks[s.key][sidx] = { title, author };
-    books[sidx] = { title, author };
+    _qaPendingBooks[s.key][sidx] = entry;
+    books[sidx] = entry;
   }
   _qaOpenDrawer = null;
   const updatedCard = Object.assign({}, s.card, { board, claimed, books });
@@ -19030,14 +19142,13 @@ window.qaClaimStamp = function(idx) {
   const claimOrder = [...(s.card.claimOrder || [])];
   if (!claimOrder.includes(idx)) claimOrder.push(idx);
   // Grab book fields from the open drawer and save them at the same time
-  const title  = (document.getElementById('qa-bk-title')?.value || '').trim();
-  const author = (document.getElementById('qa-bk-author')?.value || '').trim();
+  const entry = _qaReadDrawerEntry();
   const sidx = String(idx);
   const books = Object.assign({}, s.card.books || {});
-  if (title || author) {
+  if (entry) {
     if (!_qaPendingBooks[s.key]) _qaPendingBooks[s.key] = {};
-    _qaPendingBooks[s.key][sidx] = { title, author };
-    books[sidx] = { title, author };
+    _qaPendingBooks[s.key][sidx] = entry;
+    books[sidx] = entry;
   }
   _qaOpenDrawer = null;
   const updatedCard = Object.assign({}, s.card, { claimed, claimOrder, books });
@@ -19088,14 +19199,14 @@ window.qaCloseDrawer = function() {
 
 // Save book for a bingo square or passport stamp
 window.qaSaveBook = async function(idx) {
-  const title  = (document.getElementById('qa-bk-title')?.value || '').trim();
-  const author = (document.getElementById('qa-bk-author')?.value || '').trim();
+  const isAnswer = !!document.getElementById('qa-bk-answer');
+  const entry = _qaReadDrawerEntry() || (isAnswer ? { answer: '' } : { title: '', author: '' });
   const s = _qaGetState(); if (!s) return;
-  if (!s) return;
+  if (isAnswer && !entry.answer) { showMsg('qa-drawer-msg', 'Please type an answer, or use Undo Claim.', 'err'); return; }
   const sidx = String(idx);
   if (!_qaPendingBooks[s.key]) _qaPendingBooks[s.key] = {};
-  _qaPendingBooks[s.key][sidx] = { title, author };
-  const books = Object.assign({}, s.card.books || {}, { [sidx]: { title, author } });
+  _qaPendingBooks[s.key][sidx] = entry;
+  const books = Object.assign({}, s.card.books || {}, { [sidx]: entry });
   const updatedCard = Object.assign({}, s.card, { books });
   console.log('[qaSaveBook] books to save:', books);
   if (s.main) {
@@ -19557,7 +19668,7 @@ window.qaAdminViewArchiveCard = function(archiveIdx, key) {
       const clickAttr = cell.isFree ? '' : `onclick="qaAdminViewArchiveCellClick(${archiveIdx},'${esc(key)}',${i})" style="cursor:pointer;"`;
       html += `<div class="${cls}" ${clickAttr}>
         <div class="bingo-cell-prompt">${esc(cell.prompt)}</div>
-        ${bk && bk.title ? `<div style="font-size:.6rem;color:var(--gold);text-align:center;margin-top:2px;">📚</div>` : ''}
+        ${qaEntryFilled(bk) ? `<div style="font-size:.6rem;color:var(--gold);text-align:center;margin-top:2px;">${qaIsAnswer(bk) ? '✏️' : '📚'}</div>` : ''}
         <div class="bingo-cell-check"></div>
       </div>`;
     }
@@ -19567,7 +19678,7 @@ window.qaAdminViewArchiveCard = function(archiveIdx, key) {
       const bk = bkGet(books, _qaAdminOpenIdx) || {};
       html += `<div class="qa-book-drawer" style="margin-top:.5rem;">
         <div class="qa-drawer-title" style="margin-bottom:.35rem;">${claimed[_qaAdminOpenIdx]?'✓':'○'} <em>${esc(cell.prompt)}</em></div>
-        ${bk.title ? `<div style="font-size:.9rem;"><strong>📚 ${esc(bk.title)}</strong>${bk.author?`<span style="color:var(--soft);"> — ${esc(bk.author)}</span>`:''}</div>`
+        ${qaEntryFilled(bk) ? qaEntryHtml(bk)
                    : `<div style="font-size:.82rem;color:var(--soft);font-style:italic;">${claimed[_qaAdminOpenIdx]?'Claimed — no book logged.':'Not claimed.'}</div>`}
       </div>`;
     }
@@ -19595,7 +19706,7 @@ window.qaAdminViewArchiveCard = function(archiveIdx, key) {
         ${isBonus ? '<span class="stamp-bonus-label">Bonus</span>' : ''}
         <div class="stamp-icon">${esc(s.icon||'📖')}</div>
         <div class="stamp-name">${esc(s.name)}</div>
-        ${bk && bk.title ? `<div style="font-size:.6rem;color:var(--gold);margin-top:.2rem;">📚</div>` : ''}
+        ${qaEntryFilled(bk) ? `<div style="font-size:.6rem;color:var(--gold);margin-top:.2rem;">${qaIsAnswer(bk) ? '✏️' : '📚'}</div>` : ''}
         <div class="stamp-check"></div>
       </div>`;
     }
@@ -19605,7 +19716,7 @@ window.qaAdminViewArchiveCard = function(archiveIdx, key) {
       const bk = bkGet(books, _qaAdminOpenIdx) || {};
       html += `<div class="qa-book-drawer" style="margin-top:.5rem;">
         <div class="qa-drawer-title" style="margin-bottom:.35rem;">${claimed[_qaAdminOpenIdx]?'✦':'○'} <em>${esc(s.name)}</em></div>
-        ${bk.title ? `<div style="font-size:.9rem;"><strong>📚 ${esc(bk.title)}</strong>${bk.author?`<span style="color:var(--soft);"> — ${esc(bk.author)}</span>`:''}</div>`
+        ${qaEntryFilled(bk) ? qaEntryHtml(bk)
                    : `<div style="font-size:.82rem;color:var(--soft);font-style:italic;">${claimed[_qaAdminOpenIdx]?'Claimed — no book logged.':'Not claimed.'}</div>`}
       </div>`;
     }
@@ -19748,9 +19859,44 @@ function renderBingoBoardBuilder(cfg, target) {
       <input type="number" id="qa-max-book-uses" value="${maxUses}" min="0" max="25" style="max-width:100px;">
     </div>
     <div class="qa-bingo-grid-builder">${cells}</div>
+    ${_qaInputTypeList(cfg)}
     ${saveBtn}
     <div id="qa-board-msg" style="margin-top:.5rem;"></div>
   </div>`;
+}
+
+
+// Bingo builder: "What members fill in" — one row per square, Book (default) or Short answer
+function _qaInputTypeList(cfg) {
+  const prompts = (cfg.prompts || []).slice(0, 24);
+  const inputs = cfg.promptInputs || [];
+  let rows = '';
+  for (let pi = 0; pi < 24; pi++) {
+    const t = inputs[pi] || {};
+    const isText = t.type === 'text';
+    rows += `<div style="display:grid;grid-template-columns:minmax(0,1.3fr) auto minmax(0,1.7fr);gap:.4rem;align-items:center;padding:.3rem 0;border-bottom:1px solid var(--border);">
+      <div style="font-size:.78rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(prompts[pi] || '')}"><span style="color:var(--soft);">${pi + 1}.</span> ${esc(prompts[pi] || '(empty)')}</div>
+      <select id="qa-input-type-${pi}" onchange="document.getElementById('qa-input-q-${pi}').style.visibility=this.value==='text'?'visible':'hidden'" style="font-size:.78rem;padding:.25rem .4rem;width:auto;">
+        <option value="book"${isText ? '' : ' selected'}>📚 Book (title + author)</option>
+        <option value="text"${isText ? ' selected' : ''}>✏️ Short answer</option>
+      </select>
+      <input type="text" id="qa-input-q-${pi}" value="${esc(t.question || '')}" placeholder="Question members answer, e.g. Which plant did Penny tell you about?" style="font-size:.78rem;padding:.3rem .5rem;visibility:${isText ? 'visible' : 'hidden'};">
+    </div>`;
+  }
+  return `<details style="margin:.85rem 0;" ${inputs.some(t => t && t.type === 'text') ? 'open' : ''}>
+    <summary style="cursor:pointer;font-size:.85rem;font-weight:600;">What members fill in for each square</summary>
+    <p style="font-size:.76rem;color:var(--soft);margin:.4rem 0 .5rem;">Every square asks for a book title and author unless you switch it to a short answer. Short-answer squares don't count toward the per-book limit. Numbers match the prompt boxes above, left to right; save the board after editing prompt text so this list catches up.</p>
+    ${rows}
+  </details>`;
+}
+function _qaReadInputTypes() {
+  const out = [];
+  for (let pi = 0; pi < 24; pi++) {
+    const sel = document.getElementById(`qa-input-type-${pi}`);
+    const q = (document.getElementById(`qa-input-q-${pi}`)?.value || '').trim();
+    out.push(sel && sel.value === 'text' ? { type: 'text', question: q } : { type: 'book' });
+  }
+  return out;
 }
 
 function renderPassportBuilder(cfg, target) {
@@ -19774,6 +19920,17 @@ function renderPassportBuilder(cfg, target) {
         <div class="f-group" style="margin:0;grid-column:span 2;"><label>Stamp Name</label><input type="text" id="qa-stamp-name-${i}" value="${esc(s.name)}" placeholder="e.g. Around the World"></div>
       </div>
       <div class="f-group" style="margin:.5rem 0 0;"><label>Description / Criteria</label><input type="text" id="qa-stamp-desc-${i}" value="${esc(s.description)}" placeholder="Read a book set in another country…"></div>
+      <div style="display:flex;gap:.5rem;align-items:flex-end;flex-wrap:wrap;margin-top:.5rem;">
+        <div class="f-group" style="margin:0;"><label>Members fill in</label>
+          <select id="qa-stamp-type-${i}" onchange="document.getElementById('qa-stamp-q-wrap-${i}').style.display=this.value==='text'?'':'none'" style="width:auto;">
+            <option value="book"${s.inputType === 'text' ? '' : ' selected'}>📚 Book (title + author)</option>
+            <option value="text"${s.inputType === 'text' ? ' selected' : ''}>✏️ Short answer</option>
+          </select>
+        </div>
+        <div class="f-group" id="qa-stamp-q-wrap-${i}" style="margin:0;flex:1;min-width:200px;${s.inputType === 'text' ? '' : 'display:none;'}"><label>Question</label>
+          <input type="text" id="qa-stamp-q-${i}" value="${esc(s.question || '')}" placeholder="e.g. What did you say in the discussion thread?">
+        </div>
+      </div>
     </div>`;
   }
 
@@ -20029,12 +20186,18 @@ async function qaAdminSaveBoard() {
   const maxUses = _qaReadMaxUsesInput();
   if (Number.isNaN(maxUses)) { showMsg('qa-board-msg', 'Max squares per book must be 0–25.', 'err'); return; }
   const patch = { prompts, staticBoard };
+  if (document.getElementById('qa-input-type-0')) patch.promptInputs = _qaReadInputTypes();
   if (maxUses !== null) patch.bingoMaxBookUses = maxUses;
   await fbSet(QUARTERLY_CONFIG_REF, patch);
   showMsg('qa-board-msg', 'Bingo board saved!', 'ok');
 }
 window.qaAdminSaveBoard = qaAdminSaveBoard;
 
+function _qaReadStampType(i) {
+  const sel = document.getElementById(`qa-stamp-type-${i}`);
+  if (!sel || sel.value !== 'text') return { inputType: 'book' };
+  return { inputType: 'text', question: (document.getElementById(`qa-stamp-q-${i}`)?.value || '').trim() };
+}
 async function qaAdminSaveStamps() {
   const cfg = getQuarterlyConfig();
   const total = cfg.passportTotalStamps || 8;
@@ -20044,6 +20207,7 @@ async function qaAdminSaveStamps() {
       icon:        (document.getElementById(`qa-stamp-icon-${i}`)?.value || '📖').trim(),
       name:        (document.getElementById(`qa-stamp-name-${i}`)?.value || '').trim(),
       description: (document.getElementById(`qa-stamp-desc-${i}`)?.value || '').trim(),
+      ..._qaReadStampType(i),
     });
   }
   const maxUses = _qaReadMaxUsesInput();
@@ -20092,6 +20256,7 @@ async function qaAdminSaveDraftBoard() {
   const maxUses = _qaReadMaxUsesInput();
   if (Number.isNaN(maxUses)) { showMsg('qa-board-msg', 'Max squares per book must be 0–25.', 'err'); return; }
   const patch = { prompts, staticBoard };
+  if (document.getElementById('qa-input-type-0')) patch.promptInputs = _qaReadInputTypes();
   if (maxUses !== null) patch.bingoMaxBookUses = maxUses;
   await fbSet(QUARTERLY_DRAFT_REF, patch);
   showMsg('qa-board-msg', 'Draft saved!', 'ok');
@@ -20107,6 +20272,7 @@ async function qaAdminSaveDraftStamps() {
       icon:        (document.getElementById(`qa-stamp-icon-${i}`)?.value || '📖').trim(),
       name:        (document.getElementById(`qa-stamp-name-${i}`)?.value || '').trim(),
       description: (document.getElementById(`qa-stamp-desc-${i}`)?.value || '').trim(),
+      ..._qaReadStampType(i),
     });
   }
   const maxUses = _qaReadMaxUsesInput();
@@ -20171,6 +20337,7 @@ async function qaAdminPromoteDraft() {
   const patch = {
     mode:                 draft.mode || 'bingo',
     prompts:              draft.prompts || [],
+    promptInputs:         draft.promptInputs || [],
     passportStamps:       draft.passportStamps || [],
     passportTotalStamps:  draft.passportTotalStamps || 8,
     passportBonusCount:   draft.passportBonusCount  || 2,
@@ -20406,7 +20573,7 @@ function _renderAdminCardView() {
       const clickAttr = cell.isFree ? '' : `onclick="qaAdminCellClick(${i})" style="cursor:pointer;"`;
       html += `<div class="${cls}" ${clickAttr}>
         <div class="bingo-cell-prompt">${esc(cell.prompt)}</div>
-        ${bk && bk.title ? `<div style="font-size:.6rem;color:var(--gold);text-align:center;margin-top:2px;">📚</div>` : ''}
+        ${qaEntryFilled(bk) ? `<div style="font-size:.6rem;color:var(--gold);text-align:center;margin-top:2px;">${qaIsAnswer(bk) ? '✏️' : '📚'}</div>` : ''}
         <div class="bingo-cell-check"></div>
       </div>`;
     }
@@ -20420,8 +20587,8 @@ function _renderAdminCardView() {
         <div class="qa-drawer-title" style="margin-bottom:.35rem;">
           ${isClaimed ? '✓' : '○'} <em>${esc(cell.prompt)}</em>
         </div>
-        ${bk.title
-          ? `<div style="font-size:.9rem;"><strong>📚 ${esc(bk.title)}</strong>${bk.author ? `<span style="color:var(--soft);"> — ${esc(bk.author)}</span>` : ''}</div>`
+        ${qaEntryFilled(bk)
+          ? qaEntryHtml(bk)
           : `<div style="font-size:.82rem;color:var(--soft);font-style:italic;">${isClaimed ? 'Claimed — no book logged yet.' : 'Not yet claimed.'}</div>`
         }
       </div>`;
@@ -20450,7 +20617,7 @@ function _renderAdminCardView() {
         ${isBonus ? '<span class="stamp-bonus-label">Bonus</span>' : ''}
         <div class="stamp-icon">${esc(s.icon||'📖')}</div>
         <div class="stamp-name">${esc(s.name)}</div>
-        ${bk && bk.title ? `<div style="font-size:.6rem;color:var(--gold);margin-top:.2rem;">📚</div>` : ''}
+        ${qaEntryFilled(bk) ? `<div style="font-size:.6rem;color:var(--gold);margin-top:.2rem;">${qaIsAnswer(bk) ? '✏️' : '📚'}</div>` : ''}
         <div class="stamp-check"></div>
       </div>`;
     }
@@ -20464,8 +20631,8 @@ function _renderAdminCardView() {
         <div class="qa-drawer-title" style="margin-bottom:.35rem;">
           ${isClaimed ? '✦' : '○'} <em>${esc(s.name)}</em>
         </div>
-        ${bk.title
-          ? `<div style="font-size:.9rem;"><strong>📚 ${esc(bk.title)}</strong>${bk.author ? `<span style="color:var(--soft);"> — ${esc(bk.author)}</span>` : ''}</div>`
+        ${qaEntryFilled(bk)
+          ? qaEntryHtml(bk)
           : `<div style="font-size:.82rem;color:var(--soft);font-style:italic;">${isClaimed ? 'Claimed — no book logged yet.' : 'Not yet claimed.'}</div>`
         }
       </div>`;
@@ -20500,14 +20667,14 @@ function qaGenerateQuarterCSV(archiveEntry) {
 
   if (mode === 'bingo') {
     // Header row
-    rows.push(['Quarter', 'Discord', 'Email', 'Submitted', 'Approved', 'Bingo Rows', 'Drawing Entries', 'Squares Claimed', ...Array.from({length:25},(_,i)=>i===FREE_INDEX?'FREE':`Square ${i+1} Prompt`), ...Array.from({length:25},(_,i)=>i===FREE_INDEX?'':(`Square ${i+1} Book`)), ...Array.from({length:25},(_,i)=>i===FREE_INDEX?'':(`Square ${i+1} Author`))]);
+    rows.push(['Quarter', 'Discord', 'Email', 'Submitted', 'Approved', 'Bingo Rows', 'Drawing Entries', 'Squares Claimed', ...Array.from({length:25},(_,i)=>i===FREE_INDEX?'FREE':`Square ${i+1} Prompt`), ...Array.from({length:25},(_,i)=>i===FREE_INDEX?'':(`Square ${i+1} Book / Answer`)), ...Array.from({length:25},(_,i)=>i===FREE_INDEX?'':(`Square ${i+1} Author`))]);
     Object.entries(cards).forEach(([key, card]) => {
       const claimed = card.claimed || Array(25).fill(false).map((_,i)=>i===FREE_INDEX);
       const board = card.board || [];
       const fullClaimed = claimed.map((c,i)=>i===FREE_INDEX||c);
       const rowCount = countBingoRows(fullClaimed);
       const prompts = board.map(c=>c?c.prompt:'');
-      const bookTitles = Array.from({length:25},(_,i)=>i===FREE_INDEX?'':(card.books&&bkGet(card.books,i)?bkGet(card.books,i).title:''));
+      const bookTitles = Array.from({length:25},(_,i)=>{ const bk = i===FREE_INDEX ? null : bkGet(card.books, i); return bk ? (qaIsAnswer(bk) ? bk.answer : (bk.title||'')) : ''; });
       const bookAuthors = Array.from({length:25},(_,i)=>i===FREE_INDEX?'':(card.books&&bkGet(card.books,i)?bkGet(card.books,i).author:''));
       rows.push([name, card.discord||'', card.email||'', card.submitted?'Yes':'No', card.approved?'Yes':'No', rowCount, rowCount, claimed.filter(Boolean).length, ...prompts, ...bookTitles, ...bookAuthors]);
     });
@@ -20519,7 +20686,7 @@ function qaGenerateQuarterCSV(archiveEntry) {
     const stampNames = Array.from({length:_csvTotal},(_,i)=>stamps[i]&&stamps[i].name?stamps[i].name:`Stamp ${i+1}`);
     rows.push(['Quarter', 'Discord', 'Email', 'Submitted', 'Approved', 'Stamps Claimed', 'Completed',
       ...stampNames.map(n=>`${n} Claimed`),
-      ...stampNames.map(n=>`${n} Book`),
+      ...stampNames.map(n=>`${n} Book / Answer`),
       ...stampNames.map(n=>`${n} Author`),
       ...Array.from({length:_csvBonus},(_,i)=>`Bonus Stamp ${i+1}`)]);
     Object.entries(cards).forEach(([key, card]) => {
@@ -20529,7 +20696,7 @@ function qaGenerateQuarterCSV(archiveEntry) {
       const claimedCount = claimed.filter(Boolean).length;
       const bonusStamps = claimOrder.slice(_csvReq).map(i=>stampNames[i]||`Stamp ${i+1}`);
       const claimedFlags = Array.from({length:_csvTotal},(_,i)=>!!claimed[i]);
-      const bookTitles = Array.from({length:_csvTotal},(_,i)=>card.books&&bkGet(card.books,i)?bkGet(card.books,i).title:'');
+      const bookTitles = Array.from({length:_csvTotal},(_,i)=>{ const bk = bkGet(card.books, i); return bk ? (qaIsAnswer(bk) ? bk.answer : (bk.title||'')) : ''; });
       const bookAuthors = Array.from({length:_csvTotal},(_,i)=>card.books&&bkGet(card.books,i)?bkGet(card.books,i).author:'');
       rows.push([name, card.discord||'', card.email||'', card.submitted?'Yes':'No', card.approved?'Yes':'No',
         claimedCount, claimedCount>=_csvReq?'Yes':'No',
