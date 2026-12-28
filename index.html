@@ -1487,6 +1487,8 @@ button.rk-badge:hover{border-color:var(--gold);box-shadow:0 1px 4px rgba(240,180
 .pf-bk{display:grid;grid-template-columns:56px minmax(0,1fr) 200px minmax(0,380px);gap:1rem;align-items:center;padding:.85rem 0;border-bottom:1px solid var(--line-soft);}
 .pf-bk:last-child{border-bottom:none;}
 .pf-bk .hm-cover{width:56px;height:84px;padding:0;font-size:0;}
+.pf-cvbtn{width:56px;}
+.pf-cvbtn .lbl{margin-top:.3rem;}
 .pf-mo{font-size:.66rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--link);}
 .pf-mo.bonus{color:var(--st-reading-fg);}
 .pf-bt{font-family:'Playfair Display',serif;font-size:1.1rem;font-weight:700;color:var(--text);margin-top:.15rem;line-height:1.25;}
@@ -1586,7 +1588,7 @@ button.pf-bdg{cursor:pointer;}
   .o-pfhelp{order:0;} .o-pfbadges{order:1;} .o-pfpenny{order:2;} .o-pftally{order:3;} .o-pfsug{order:4;} .o-pfsurv{order:5;}
   .pf-colh{display:none;}
   .pf-bk{grid-template-columns:56px minmax(0,1fr);grid-template-areas:"cv info" "cv st" "rv rv";align-items:start;column-gap:.85rem;row-gap:.5rem;}
-  .pf-bk > .hm-cover{grid-area:cv;}
+  .pf-bk > .pf-cvbtn{grid-area:cv;align-self:start;}
   .pf-bk > .info{grid-area:info;}
   .pf-bk > .st{grid-area:st;}
   .pf-bk > .pf-rv{grid-area:rv;}
@@ -8581,7 +8583,7 @@ function pfReadingRow(x, cur) {
     review = `<span class="pf-muted">Mark it to keep your record complete</span>`;
   }
   return `<div class="pf-bk">
-    ${homeCoverHtml(b)}
+    <button type="button" class="hm-aboutbtn pf-cvbtn" data-about="${esc(String(b.id))}" aria-label="About this book: ${esc(b.title)}" onclick="openAboutBook('${_jsAttr(a.label)}','${_jsAttr(b.id)}')">${homeCoverHtml(b)}<span class="lbl">About</span></button>
     <div class="info"><div class="pf-mo${bonus ? ' bonus' : ''}">${esc(mo)}</div><div class="pf-bt">${esc(b.title)}</div>${b.author ? `<div class="pf-ba">by ${esc(b.author)}</div>` : ''}${caveat}</div>
     <div class="st">${select}</div>
     <div class="pf-rv">${review}</div>
