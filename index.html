@@ -1510,6 +1510,13 @@ button.pf-bdg{cursor:pointer;}
 .pf-bdg .tr{font-size:.62rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--link);margin-bottom:.1rem;}
 .pf-bdg .mm{font-size:.72rem;color:var(--link);font-weight:600;text-decoration:underline;margin-top:.3rem;}
 .pf-bdg.locked{background:var(--surface-3);border-style:dashed;}
+.pf-bdg .pg{display:block;margin-top:.45rem;}
+.pf-bdg .pg-bar{display:block;height:5px;border-radius:3px;background:var(--surface-2);overflow:hidden;}
+.pf-bdg .pg-bar i{display:block;height:100%;background:var(--link);border-radius:3px;}
+.pf-bdg .pg-t{display:block;font-size:.7rem;color:var(--muted);margin-top:.25rem;line-height:1.3;}
+.pf-bdg .pg-t b{color:var(--text);}
+.pf-almost{margin:0 0 1rem;}
+.pf-almost .pf-bg .pf-bdg.locked{border-style:solid;}
 .pf-bdg.locked .pf-md{background:var(--surface-2);filter:grayscale(1);opacity:.6;}
 .pf-subyr{display:flex;align-items:center;gap:.4rem;background:none;border:none;font:700 .72rem 'DM Sans',sans-serif;letter-spacing:.08em;color:var(--muted);padding:.2rem 0;margin:.2rem 0 .5rem;cursor:pointer;}
 .pf-locked-btn{display:flex;align-items:center;gap:.6rem;width:100%;background:var(--surface);border:1px dashed var(--st-unset);border-radius:14px;padding:.9rem 1.1rem;font:600 .92rem 'DM Sans',sans-serif;color:var(--text-2);cursor:pointer;text-align:left;margin-top:.5rem;}
@@ -3442,7 +3449,7 @@ async function suggestBook() {
   if (!series) { showMsg('suggest-msg', 'Please say whether it\'s part of a series.', 'err'); return; }
   if (series === 'yes' && !standalone) { showMsg('suggest-msg', 'Please say whether it can be read on its own.', 'err'); return; }
   // New answers go in the same "reason" field Penny and the ballot already read; reasonQ marks which question it answered.
-  const newSuggester = { discord, email, reason, reasonQ: 'like', alreadyRead, series, standalone };
+  const newSuggester = { discord, email, reason, reasonQ: 'like', alreadyRead, series, standalone, ts: Date.now(), tzo: new Date().getTimezoneOffset() };
   // Read-check-write happens inside a Firestore transaction so two members
   // suggesting the same book at nearly the same moment can't both slip past
   // the duplicate check and create two separate entries (a race condition —
@@ -3962,7 +3969,7 @@ async function submitVote() {
   }
   if (!confirm(confirmMsg)) return;
   showLoading('Submitting vote…');
-  votes[storeKey] = { ranking: items.map(el => el.dataset.id), email, discord: name, ts: Date.now() };
+  votes[storeKey] = { ranking: items.map(el => el.dataset.id), email, discord: name, ts: Date.now(), tzo: new Date().getTimezoneOffset() };
   await fbSet(VOTES_REF, { map: votes });
   hideLoading();
   showMsg('vote-msg', '✓ Vote recorded — thank you!', 'ok');
@@ -4820,7 +4827,8 @@ async function submitReview() {
     ...((read === 'Yes' && finished !== 'Yes' && dnfReasons.length) ? { dnfReasons } : {}),
     rating: rating || 'opt-out',
     ...(isDualMonth ? { bookId: String(bookId), bookTitle } : { bookTitle: singleBookTitle }),
-    ts: Date.now()
+    ts: Date.now(),
+    tzo: new Date().getTimezoneOffset()
   };
 
   const reviews = getReviews();
@@ -8584,7 +8592,7 @@ const BADGE_DEFS = [
   { id:'dns-5',             name:'Unapologetic',        emoji:'🚫',  tier:'gold',   desc:'Mark 5 winning books as Chose Not to Read — zero peer pressure', check:p=>p.dnsCount>=5 },
 
   // ── Ratings ───────────────────────────────────────────────────────────────
-  { id:'rated-all',         name:'Full Score',          emoji:'⭐',  tier:null,     desc:'Leave a star rating on every review you submit',            check:p=>p.reviewed>=1&&p.reviewsWithRating>=p.reviewed },
+  { id:'rated-all',         name:'Full Score',          emoji:'⭐',  tier:null,     desc:'Leave a star rating on every review of a book you started',            check:p=>p.reviewedStarted>=1&&p.reviewsWithRating>=p.reviewedStarted },
 
   // ── Speed reading (time-gated) ────────────────────────────────────────────
   { id:'page-turner-speed', name:'Speed Reader',        emoji:'💨',  tier:null,     desc:'Mark the winner book as finished on My Reading by the 10th of its month (starting early counts too)',    check:p=>p.speedFinishCount>=1, cutoffGated:true },
@@ -8614,7 +8622,7 @@ const BADGE_DEFS = [
   { id:'essayist',          name:'The Essayist',        emoji:'🖊️',  tier:null,     desc:'Write a review with 100 or more words',                    check:p=>p.essayistCount>=1 },
   { id:'try-try-again',     name:'Try, Try Again',      emoji:'🔄',  tier:null,     desc:'Suggest the same book in 3 or more different months',      check:p=>p.tryTryAgain },
   { id:'chefs-kiss',        name:"Chef's Kiss",         emoji:'🤌',  tier:null,     desc:'Suggest a book that earns an average rating of 4.5★ or higher (min 4 reviews)', check:p=>p.chefsKiss },
-  { id:'cover-to-cover',    name:'Cover to Cover',      emoji:'📕',  tier:null,     desc:'Finish every winning book across a full calendar year (min 10 books)', check:p=>p.coverToCover },
+  { id:'cover-to-cover',    name:'Cover to Cover',      emoji:'📕',  tier:null,     desc:'Finish the club book every month across a full calendar year (min 10 months; in a two-book month, either one counts)', check:p=>p.coverToCover },
   { id:'hot-take',          name:'Hot Take',            emoji:'🌶️',  tier:null,     desc:'Give a rating that is 2 or more stars away from the group average', check:p=>p.hotTake },
   { id:'unanimous',         name:'Unanimous',           emoji:'🤝',  tier:null,     desc:'Give the exact same star rating as every other reviewer in a month (min 2 reviewers)', check:p=>p.unanimous },
   { id:'early-to-rise',     name:'Early to Rise',       emoji:'🌅',  tier:null,     desc:'Submit a vote before 8am (from Mar 18, 2026)',             check:p=>p.earlyToRise>=1, cutoffGated:true },
@@ -8747,11 +8755,72 @@ function isBadgeOrganic(badgeId) {
 }
 
 // Resolve whether a member has earned a given badge, considering overrides
+// ── Badge progress: how close a member is to a badge they don't have yet ──
+// Each entry returns [have, need, note] from a member profile, or null when "X of Y"
+// doesn't apply right now (e.g. the badge is blocked). One-off badges (first vote,
+// Penny moments, bingo patterns, ratings that depend on everyone else) have no entry.
+const _bp = (have, need, note) => [Math.max(0, Math.min(+have || 0, need)), need, note || ''];
+const BADGE_PROGRESS = {
+  'three-votes':    p => _bp(p.voted, 3, 'months voted'),
+  'six-votes':      p => _bp(p.voted, 6, 'months voted'),
+  'twelve-votes':   p => _bp(p.voted, 12, 'months voted'),
+  'three-suggests': p => _bp(p.suggestedMonths, 3, 'months with a suggestion'),
+  'three-reviews':  p => _bp(p.reviewed, 3, 'reviews'),
+  'consistent':     p => p.voted < p.totalMonths ? null : _bp(p.totalMonths, 9, 'months voted without missing one'),
+  'dependable':     p => _bp(p.bestConsistencyWindow, 4, 'months in your best stretch (one miss allowed)'),
+  'dead-reliable':  p => _bp(p.bestConsistencyWindow, 6, 'months in your best stretch (one miss allowed)'),
+  'steady-eddie':   p => _bp(p.bestConsistencyWindow, 12, 'months in your best stretch (one miss allowed)'),
+  'streak-3':       p => _bp(p.longestVoteStreak, 3, 'months in a row voted'),
+  'streak-6':       p => _bp(p.longestVoteStreak, 6, 'months in a row voted'),
+  'streak-12':      p => _bp(p.longestVoteStreak, 12, 'months in a row voted'),
+  'night-owl-5':    p => _bp(p.nightOwlCount, 5, 'late-night entries'),
+  'read-streak-2':  p => _bp(p.longestReadStreak, 2, 'club books finished in a row'),
+  'read-streak-3':  p => _bp(p.longestReadStreak, 4, 'club books finished in a row'),
+  'read-streak-6':  p => _bp(p.longestReadStreak, 6, 'club books finished in a row'),
+  'three-surveys':  p => _bp(p.surveysCompleted, 3, 'surveys'),
+  'all-surveys':    p => _bp(p.surveysCompleted, 10, 'surveys'),
+  'genre-loyalist': p => _bp(p.maxGenreHighRatings, 3, '4–5★ ratings in one genre'),
+  'dnf-3':          p => _bp(p.dnfCount, 3, 'DNFs'),
+  'dnf-5':          p => _bp(p.dnfCount, 5, 'DNFs'),
+  'dns-3':          p => _bp(p.dnsCount, 3, 'books chosen not to read'),
+  'dns-5':          p => _bp(p.dnsCount, 5, 'books chosen not to read'),
+  'contrarian':     p => p.top1VoteCount >= 5 ? null : _bp(p.top1VoteCount, 5, 'votes (then your #1 has to win under 20% of the time)'),
+  'broken-clock':   p => _bp(p.brokenClockMisses, 5, 'misses in a row for your #1 pick (then it has to win)'),
+  'completionist-3':p => _bp(p.longestAllRounderStreak, 3, 'months in a row voting, suggesting and reviewing'),
+  'genre-champion': p => _bp(p.maxGenreSuggested, 3, 'suggestions in one genre'),
+  'genre-specialist':p => _bp(p.maxGenreSuggested, 5, 'suggestions in one genre'),
+  'librarian':      p => _bp(p.genresSuggested, 5, 'genres suggested'),
+  'genre-devotee':  p => _bp(p.maxGenreTopHalf, 5, 'top-half rankings for one genre'),
+  'comfort-zone':   p => _bp(p.maxGenreFinished, 3, 'finished club books in one genre'),
+  'against-type':   p => p.suggestedMonths >= 6 ? null : _bp(p.suggestedMonths, 6, 'months with a suggestion (then finish a club book in a genre you never suggested)'),
+  'adventurous-reader': p => _bp(p.genresRated, 8, 'genres rated'),
+  'pen-pal':        p => _bp(p.penPalCount, 5, 'reviews with written thoughts'),
+  'try-try-again':  p => _bp(p.maxSameBookMonths, 3, 'months suggesting the same book'),
+  'cover-to-cover': p => p.coverToCoverTotal ? _bp(p.coverToCoverFinished, Math.max(p.coverToCoverTotal, 10), `${p.coverToCoverYear} club months with the book finished`) : null,
+  'glass-half-full':p => p.glassHalfFullValid ? _bp(p.glassHalfFullRatings, 5, 'ratings, all 3★ or higher') : null,
+  'penny-returned': p => _bp(p.pennyRecord.visitCount || 0, 2, 'visits to Penny'),
+  'penny-plant-all':p => _bp(['dorothea','miranda','jane','horatio','scheherazade','circe','may'].filter(k => !!p.pennyRecord['plant_' + k]).length, 7, 'plants Penny has told you about'),
+  'q-top-of-table': p => _bp(p.qBingoMaxRows, 5, 'bingo lines on one approved card'),
+  'q-full-kit-wanker': p => _bp(p.qBingoMaxRows, 12, 'bingo lines on one approved card'),
+  'q-upper-ninety': p => _bp(p.qBingoMaxNoFreeRows, 4, 'bingo lines without the free square'),
+  'q-in-form':      p => _bp(p.qConsecutiveApprovals, 2, 'quarters in a row approved'),
+  'q-club-legend':  p => _bp(p.qTotalApprovals, 4, 'approved quarterly entries'),
+};
+// [have, need, note] for one member and badge, or null if there's nothing to count
+function badgeProgress(badgeId, profile) {
+  const fn = BADGE_PROGRESS[badgeId];
+  if (!fn || !profile) return null;
+  try { return fn(profile); } catch (e) { return null; }
+}
+
 function hasBadge(badgeId, profile, memberKey) {
   const cfg = getBadgeConfig();
-  // Manual override takes precedence
-  if (cfg.overrides && cfg.overrides[memberKey]) {
-    const ov = cfg.overrides[memberKey];
+  // Manual override takes precedence — checked under the key given first, then any
+  // other key linked to the same member (so a second email sees the same grants/blocks)
+  const ovKeys = [...new Set([memberKey, ...((profile && profile.allKeys) || [])].filter(Boolean))];
+  for (const k of ovKeys) {
+    const ov = cfg.overrides && cfg.overrides[k];
+    if (!ov) continue;
     if (typeof ov[badgeId] === 'boolean') return ov[badgeId];
     if (ov[badgeId] && typeof ov[badgeId] === 'object') return ov[badgeId].granted === true;
   }
@@ -8782,6 +8851,24 @@ function getArchiveWinners(archivesOverride) {
   });
 }
 
+// Hour of day (0–23) where the member was when they did it. New votes, suggestions and
+// reviews save their timezone offset (tzo); older ones didn't, so those use Eastern time
+// (where most of the club is) so every viewer sees the same answer.
+function memberLocalHour(ts, tzo) {
+  if (!ts) return null;
+  if (typeof tzo === 'number' && isFinite(tzo)) return new Date(ts - tzo * 60000).getUTCHours();
+  try {
+    return +new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date(ts)) % 24;
+  } catch (e) { return new Date(ts).getHours(); }
+}
+// Genres for badge counting: split "A / B", lowercase, and leave out Non-Fiction
+// (it's a flag on the book, not a genre).
+function badgeGenres(genreStr) {
+  return String(genreStr || '').split('/').map(g => g.trim().toLowerCase()).filter(g => g && g.replace(/[^a-z]/g, '') !== 'nonfiction');
+}
+// Finished for badge purposes: finished now, or already read before the club picked it
+function badgeDone(status) { return status === 'finished' || status === 'pre-read'; }
+
 function computeMemberProfile(discord, email, _prebuilt = {}) {
   const archives        = getArchives();
   const allReviews      = getReviews();
@@ -8793,6 +8880,8 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
   const myName          = resolveId(discord, email, idMap);
   const myKey           = normEmail(email) || normId(discord);
   const myProgress      = progressForMember(discord, email, idMap);
+  // Every key this member's records could be under (all linked emails + discord names)
+  const myAllKeys       = [...new Set([myKey, ...idAllKeys(_memberIdentityEntry(discord, email, idMap))].filter(Boolean))];
 
   let voted=0, suggestedMonths=0, reviewed=0, pickedWinner=0, suggestedTop3=0;
   let dnfCount=0, dnsCount=0, reviewsWithRating=0, surveysCompleted=0;
@@ -8801,7 +8890,8 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
   const finishedBookIds = new Set(); // all book IDs currently marked finished in My Progress
   const bookFinishTs = {}; // bookId -> finish timestamp, used for limited-time book badges
   const dnfBookIds = new Set(); // track DNF book IDs from progress to avoid double-counting
-  const totalMonths  = archives.filter(a => !a.memberPick).length;
+  // Bonus books are optional extras with no vote round, so they aren't club months here
+  const totalMonths  = archives.filter(a => !a.memberPick && !a.bonusBook).length;
   const totalSurveys = allSurveys.length;
 
   // Track genres suggested by this member — split on / for accurate per-genre counts
@@ -8831,32 +8921,30 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
     // Skip voting/all-rounder/top3/winner-picker stats for everyone, but credit the
     // member who picked the book with a suggestion month (and its genre/timestamp
     // side effects), plus reading progress and DNF/DNS tracking for all members.
-    if (a.memberPick) {
+    // Bonus books get the same treatment, minus the picker credit: no vote round, optional
+    // reading, so they never count as a missed month in vote/all-rounder/reading streaks.
+    if (a.memberPick || a.bonusBook) {
       // Credit the picker's suggestion stats (mirrors the normal "Did I suggest?" block,
       // minus winner/top-3 logic since there's no competition to "win" against)
       let didSuggestPick = false;
-      (a.books||[]).forEach(b => {
+      if (!a.bonusBook) (a.books||[]).forEach(b => {
         normBook(b).suggesters.forEach(s => {
           if (resolveId(s.discord,s.email,idMap)===myName) {
             didSuggestPick = true;
-            if (b.genre) {
-              b.genre.split('/').map(g=>g.trim()).filter(Boolean).forEach(g => {
-                genresSuggestedSet.add(g.toLowerCase());
-              });
-            }
+            badgeGenres(b.genre).forEach(g => genresSuggestedSet.add(g));
             if (s.ts && s.ts >= BADGE_CUTOFF) {
-              const h = new Date(s.ts).getHours();
+              const h = memberLocalHour(s.ts, s.tzo);
               if (h >= 0 && h < 5) nightOwlCount++;
             }
           }
         });
       });
-      if (didSuggestPick) suggestedMonths++;
+      if (didSuggestPick && !a.bonusBook) suggestedMonths++;
 
       // Reading progress still counts
       const myProgressMap = myProgress;
       winnerBooks.forEach(b => {
-        if (myProgressMap[b.id] === 'finished') {
+        if (badgeDone(myProgressMap[b.id])) {
           finishedBookIds.add(String(b.id));
           if (myProgressMap[b.id + '_ts']) bookFinishTs[String(b.id)] = myProgressMap[b.id + '_ts'];
         }
@@ -8873,11 +8961,11 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
             if (ft >= last24Start                && ft <= followMonthEnd) lastMinuteCount++;
           }
           if (status==='dnf') { dnfCount++; dnfBookIds.add(String(b.id)); }
-          if (status==='chose-not-to-read') { dnsCount++; }
+          if (status==='chose-not-to-read' && !a.bonusBook) { dnsCount++; } // passing on an optional bonus book isn't a Hard Pass
         }
       });
-      const finishedWinner = winnerBooks.some(b=>(myProgress)[b.id]==='finished');
-      monthReadFinished.push(finishedWinner);
+      const finishedWinner = winnerBooks.some(b=>badgeDone(myProgress[b.id]));
+      if (!a.bonusBook) monthReadFinished.push(finishedWinner);
       // Do NOT push to monthVoted or monthAllRounder — month is invisible to those streaks
       // Do NOT touch pickedWinner / suggestedTop3 — no real competition took place
       return;
@@ -8895,15 +8983,11 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
       normBook(b).suggesters.forEach(s => {
         if (resolveId(s.discord,s.email,idMap)===myName) {
           didSuggest = true;
-          // Fix: split combined genre strings so each sub-genre is counted individually
-          if (b.genre) {
-            b.genre.split('/').map(g=>g.trim()).filter(Boolean).forEach(g => {
-              genresSuggestedSet.add(g.toLowerCase());
-            });
-          }
+          // Split combined genre strings so each sub-genre is counted individually
+          badgeGenres(b.genre).forEach(g => genresSuggestedSet.add(g));
           // Night Owl: check suggestion timestamp if available
           if (s.ts && s.ts >= BADGE_CUTOFF) {
-            const h = new Date(s.ts).getHours();
+            const h = memberLocalHour(s.ts, s.tzo);
             if (h >= 0 && h < 5) nightOwlCount++;
           }
         }
@@ -8933,7 +9017,7 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
 
     // ── Night Owl (cutoff-gated) — vote timestamp ──
     if (myVoteEntry && myVoteEntry.ts && myVoteEntry.ts >= BADGE_CUTOFF) {
-      const h = new Date(myVoteEntry.ts).getHours();
+      const h = memberLocalHour(myVoteEntry.ts, myVoteEntry.tzo);
       if (h>=0 && h<5) nightOwlCount++;
     }
 
@@ -8942,7 +9026,7 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
 
     // Track all books currently marked finished (for monthly book badges — live status, no cutoff)
     winnerBooks.forEach(b => {
-      if (myProgressMap[b.id] === 'finished') {
+      if (badgeDone(myProgressMap[b.id])) {
         finishedBookIds.add(String(b.id));
         if (myProgressMap[b.id + '_ts']) bookFinishTs[String(b.id)] = myProgressMap[b.id + '_ts'];
       }
@@ -8969,7 +9053,7 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
     }
 
     // ── Reading streak ──
-    const finishedWinner = winnerBooks.some(b=>(myProgress)[b.id]==='finished');
+    const finishedWinner = winnerBooks.some(b=>badgeDone(myProgress[b.id]));
     monthReadFinished.push(finishedWinner);
 
     // ── All-rounder streak — now correctly includes reviewed ──
@@ -8978,40 +9062,46 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
   });
 
   // ── Reviews ──
-  let whyNotBoth = 0;
+  let whyNotBoth = 0, reviewedStarted = 0;
   Object.entries(allReviews).forEach(([monthLabel, entries]) => {
     const myEntries = (entries||[]).filter(r => resolveId(r.discord,r.email,idMap)===myName);
     if (!myEntries.length) return;
     reviewed++;
-    const hasRatingThisMonth = myEntries.some(r => { const rat = +r.rating; return rat>=1 && rat<=5; });
-    if (hasRatingThisMonth) reviewsWithRating++;
-    const aw = archiveWinners.find(w=>w.archive.label===monthLabel);
-    const isDual = aw && aw.winnerBooks && aw.winnerBooks.length > 1;
-    // whyNotBoth: count distinct winner book IDs reviewed, not raw entry count
-    if (isDual && aw) {
-      const reviewedBookIds = new Set(myEntries.map(r => String(r.bookId||'')).filter(Boolean));
-      const winnerIds = aw.winnerBooks.map(b => String(b.id));
-      const coveredByReview = winnerIds.filter(id => reviewedBookIds.has(id));
-      // Also credit if member submitted ≥ 2 review entries in a dual month (legacy: no bookId stored)
-      const reviewCount = myEntries.length;
-      if (coveredByReview.length >= winnerIds.length || reviewCount >= winnerIds.length) whyNotBoth++;
+    // Full Score only looks at reviews of books they started (a book they didn't start can't be rated)
+    if (myEntries.some(r => r.read !== 'No')) {
+      reviewedStarted++;
+      if (myEntries.some(r => countedRating(r) > 0)) reviewsWithRating++;
     }
     myEntries.forEach(r => {
-      const rat = +r.rating;
-      if (rat>=1 && rat<=5) {
-        if (rat===1) oneStarCount++;
-      }
+      if (countedRating(r) === 1) oneStarCount++;
       // Only count review DNF if progress tracker didn't already count this book
       if (r.finished==='No / DNF') {
-        const bookIdStr = String(r.bookId||'');
-        if (!bookIdStr || !dnfBookIds.has(bookIdStr)) dnfCount++;
+        // Which book: stored on co-winner reviews; otherwise the month's single winner
+        const awR = archiveWinners.find(w => w.archive.label === monthLabel);
+        const bookIdStr = String(r.bookId || (awR && awR.winnerBooks.length === 1 ? awR.winnerBooks[0].id : '') || '');
+        // A DNF only counts while the book is still unfinished — going back and finishing it
+        // (or it being marked Already Read) means it's no longer a DNF
+        const nowDone = bookIdStr && badgeDone(myProgress[bookIdStr]);
+        if (!nowDone && (!bookIdStr || !dnfBookIds.has(bookIdStr))) dnfCount++;
       }
       // Night Owl: review timestamp
       if (r.ts && r.ts>=BADGE_CUTOFF) {
-        const h = new Date(r.ts).getHours();
+        const h = memberLocalHour(r.ts, r.tzo);
         if (h>=0 && h<5) nightOwlCount++;
       }
     });
+  });
+
+  // ── Why Not Both?: in a two-winner month, finished both books OR reviewed both ──
+  archiveWinners.forEach(({ archive:a, winnerBooks }) => {
+    if (winnerBooks.length < 2) return;
+    const ids = winnerBooks.map(b => String(b.id));
+    const readBoth = ids.every(id => badgeDone(myProgress[id]));
+    const mine = (allReviews[a.label] || []).filter(r => resolveId(r.discord,r.email,idMap)===myName);
+    const reviewedIds = new Set(mine.map(r => String(r.bookId || '')).filter(Boolean));
+    // Older reviews didn't store which book they were for: two of them still counts
+    const legacy = !reviewedIds.size && mine.length >= ids.length;
+    if (readBoth || ids.every(id => reviewedIds.has(id)) || legacy) whyNotBoth++;
   });
 
   // ── Genre Loyalist: cross-reference reviews with archive winner genres ──
@@ -9022,7 +9112,7 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
 
     (entries||[]).forEach(r => {
       if (resolveId(r.discord,r.email,idMap)!==myName) return;
-      const rat = +r.rating;
+      const rat = countedRating(r);
       if (rat>=4 && rat<=5) {
         // Use the specific reviewed book's genre if stored, otherwise fall back to winner books
         const reviewedBook = r.bookId
@@ -9030,13 +9120,7 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
           : null;
         const booksToCredit = reviewedBook ? [reviewedBook] : winnerBooksArc;
         booksToCredit.forEach(b => {
-          if (b.genre) {
-            // Split compound genres ("Fantasy / Romance" → ["Fantasy", "Romance"])
-            b.genre.split('/').map(g=>g.trim()).filter(Boolean).forEach(g => {
-              const gk = g.toLowerCase();
-              genreHighRatings[gk] = (genreHighRatings[gk]||0)+1;
-            });
-          }
+          badgeGenres(b.genre).forEach(gk => { genreHighRatings[gk] = (genreHighRatings[gk]||0)+1; });
         });
       }
     });
@@ -9089,11 +9173,11 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
   // genresSuggestedSet already built above; we also need per-genre counts
   const genreSuggestCounts = {};
   archiveWinners.forEach(({archive:a}) => {
+    if (a.bonusBook) return; // bonus books aren't member suggestions
     (a.books||[]).forEach(b => {
       normBook(b).suggesters.forEach(s => {
         if (resolveId(s.discord,s.email,idMap)!==myName) return;
-        if (!b.genre) return;
-        b.genre.split('/').map(g=>g.trim()).filter(Boolean).forEach(g => {
+        badgeGenres(b.genre).forEach(g => {
           genreSuggestCounts[g] = (genreSuggestCounts[g]||0)+1;
         });
       });
@@ -9113,9 +9197,8 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
     (myVote.ranking||myVote).forEach((id,idx) => {
       if (idx >= halfPoint) return; // not in top half
       const book = (a.books||[]).find(b=>String(b.id)===String(id));
-      if (!book || !book.genre) return;
-      book.genre.split('/').map(g=>g.trim()).filter(Boolean).forEach(g => {
-        if (g.toLowerCase() === 'non-fiction') return; // excluded from Genre Devotee
+      if (!book) return;
+      badgeGenres(book.genre).forEach(g => { // Non-Fiction left out by badgeGenres
         genreTopHalfCounts[g] = (genreTopHalfCounts[g]||0)+1;
       });
     });
@@ -9126,10 +9209,8 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
   const genreFinishCounts = {};
   archiveWinners.forEach(({winnerBooks:winnerBooks3}) => {
     winnerBooks3.forEach(b => {
-      if (!b.genre) return;
-      const status = (myProgress)[b.id];
-      if (status !== 'finished') return;
-      b.genre.split('/').map(g=>g.trim()).filter(Boolean).forEach(g => {
+      if (!badgeDone(myProgress[b.id])) return;
+      badgeGenres(b.genre).forEach(g => {
         genreFinishCounts[g] = (genreFinishCounts[g]||0)+1;
       });
     });
@@ -9138,8 +9219,8 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
 
   // ── Against Type: finished a winner in a genre never suggested ──
   // Requires at least 1 suggestion so new members with 0 suggestions can't earn this trivially
-  const suggestedGenres = new Set(Object.keys(genreSuggestCounts).map(g=>g.toLowerCase()));
-  const againstType = suggestedMonths >= 6 && Object.keys(genreFinishCounts).some(g => !suggestedGenres.has(g.toLowerCase()));
+  const suggestedGenres = new Set(Object.keys(genreSuggestCounts));
+  const againstType = suggestedMonths >= 6 && Object.keys(genreFinishCounts).some(g => !suggestedGenres.has(g));
 
   // ── Adventurous Reader: rated books across 8+ different genres ──
   const genresRatedSet = new Set();
@@ -9148,12 +9229,12 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
     if (!aw2) return;
     (entries||[]).forEach(r => {
       if (resolveId(r.discord,r.email,idMap)!==myName) return;
-      const rat = +r.rating;
-      if (rat>=1 && rat<=5) {
-        aw2.winnerBooks.forEach(b=>{
-          if (b.genre) b.genre.split('/').map(g=>g.trim()).filter(Boolean).forEach(g=>genresRatedSet.add(g.toLowerCase()));
-        });
-      }
+      if (countedRating(r) < 1) return;
+      const one = r.bookId ? aw2.winnerBooks.find(b => String(b.id) === String(r.bookId)) : null;
+      // Co-winner month without a stored book: only credit if both books share the genre
+      const books = one ? [one] : aw2.winnerBooks;
+      const sets = books.map(b => new Set(badgeGenres(b.genre)));
+      [...sets[0] || []].filter(g => sets.every(st => st.has(g))).forEach(g => genresRatedSet.add(g));
     });
   });
 
@@ -9162,7 +9243,7 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
   Object.values(allReviews).forEach(entries => {
     (entries||[]).forEach(r => {
       if (resolveId(r.discord,r.email,idMap)!==myName) return;
-      if (r.why && r.why.trim().length > 0) penPalCount++;
+      if ([r.why, r.dnfWhy].filter(Boolean).join(' ').trim().length > 0) penPalCount++;
     });
   });
 
@@ -9171,17 +9252,22 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
   Object.values(allReviews).forEach(entries => {
     (entries||[]).forEach(r => {
       if (resolveId(r.discord,r.email,idMap)!==myName) return;
-      if (r.why && r.why.trim().split(/\s+/).length >= 100) essayistCount++;
+      const txt = [r.why, r.dnfWhy].filter(Boolean).join(' ').trim();
+      if (txt && txt.split(/\s+/).length >= 100) essayistCount++;
     });
   });
 
   // ── Try, Try Again: suggest the same book in 3+ different months ──
   const suggestByTitle = {}; // normTitle -> Set of month labels
   archiveWinners.forEach(({archive:a}) => {
+    if (a.bonusBook) return;
     (a.books||[]).forEach(b => {
       normBook(b).suggesters.forEach(s => {
         if (resolveId(s.discord,s.email,idMap)!==myName) return;
-        const key = (b.title||'').trim().toLowerCase();
+        // Same matching the site uses for duplicate suggestions (case, accents, punctuation,
+        // look-alike letters), and ignore any subtitle so "Born to Run" = "Born to Run: A Hidden…"
+        const key = normTitleKey(String(b.title||'').split(':')[0]);
+        if (!key) return;
         if (!suggestByTitle[key]) suggestByTitle[key] = new Set();
         suggestByTitle[key].add(a.label);
       });
@@ -9192,11 +9278,14 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
   // ── Chef's Kiss: suggest a book that receives a 5-star average ──
   let chefsKiss = false;
   archiveWinners.forEach(({archive:a, winnerBooks}) => {
+    const dual = winnerBooks.length > 1;
     winnerBooks.forEach(b => {
       const isMine = normBook(b).suggesters.some(s => resolveId(s.discord,s.email,idMap)===myName);
       if (!isMine) return;
-      const monthEntries = allReviews[a.label]||[];
-      const ratings = monthEntries.map(r=>+r.rating).filter(r=>r>=1&&r<=5);
+      // In a co-winner month, only this book's reviews count (not both books pooled together),
+      // and ratings from members who didn't start the book are left out, same as Rankings.
+      const monthEntries = (allReviews[a.label]||[]).filter(r => !dual || String(r.bookId) === String(b.id));
+      const ratings = monthEntries.map(countedRating).filter(r=>r>=1&&r<=5);
       if (ratings.length >= 4) {
         const avg = ratings.reduce((a,b)=>a+b,0)/ratings.length;
         if (avg >= 4.5) chefsKiss = true;
@@ -9208,40 +9297,44 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
   let coverToCover = false;
   const yearFinish = {};
   archiveWinners.forEach(({archive:a, winnerBooks}) => {
-    if (!a.archivedAt) return;
-    const year = new Date(a.archivedAt).getFullYear();
+    if (a.bonusBook) return; // optional extras, not part of the club year
+    // Go by the reading month in the label ("Jan 2026"), not the archive date —
+    // a month is archived late in the month before, so January landed in the prior year.
+    const year = pfArchiveYear(a);
+    if (year === 'Other') return;
     if (!yearFinish[year]) yearFinish[year] = { total:0, finished:0 };
-    yearFinish[year].total += winnerBooks.length;
-    winnerBooks.forEach(b => {
-      if ((myProgress)[b.id]==='finished') yearFinish[year].finished++;
-    });
+    // Counted by month: finishing either book in a two-winner month covers that month
+    yearFinish[year].total++;
+    if (winnerBooks.some(b => badgeDone(myProgress[b.id]))) yearFinish[year].finished++;
   });
   coverToCover = Object.values(yearFinish).some(y => y.total >= 10 && y.finished >= y.total);
 
   // ── Hot Take: give a rating 2+ stars away from the group average ──
   let hotTake = false;
+  // Same book only: in a two-winner month each review is compared with that book's reviews
+  const sameBook = (a, b) => String(a.bookId || '') === String(b.bookId || '');
   Object.entries(allReviews).forEach(([monthLabel, entries]) => {
-    const myEntry = (entries||[]).find(r => resolveId(r.discord,r.email,idMap)===myName);
-    if (!myEntry) return;
-    const myRat = +myEntry.rating;
-    if (!myRat || myRat < 1 || myRat > 5) return;
-    const otherRatings = (entries||[])
-      .filter(r => resolveId(r.discord,r.email,idMap)!==myName)
-      .map(r=>+r.rating).filter(r=>r>=1&&r<=5);
-    if (otherRatings.length < 2) return;
-    const avg = otherRatings.reduce((a,b)=>a+b,0)/otherRatings.length;
-    if (Math.abs(myRat - avg) >= 2) hotTake = true;
+    (entries||[]).filter(r => resolveId(r.discord,r.email,idMap)===myName).forEach(myEntry => {
+      const myRat = countedRating(myEntry);
+      if (!myRat) return;
+      const otherRatings = (entries||[])
+        .filter(r => sameBook(r, myEntry) && resolveId(r.discord,r.email,idMap)!==myName)
+        .map(countedRating).filter(r=>r>=1&&r<=5);
+      if (otherRatings.length < 2) return;
+      const avg = otherRatings.reduce((a,b)=>a+b,0)/otherRatings.length;
+      if (Math.abs(myRat - avg) >= 2) hotTake = true;
+    });
   });
 
   // ── Unanimous: give the exact same rating as every other reviewer ──
   let unanimous = false;
   Object.entries(allReviews).forEach(([monthLabel, entries]) => {
-    const allRated = (entries||[]).filter(r => { const n=+r.rating; return n>=1&&n<=5; });
-    if (allRated.length < 2) return;
-    const myEntry = allRated.find(r => resolveId(r.discord,r.email,idMap)===myName);
-    if (!myEntry) return;
-    const myRat = +myEntry.rating;
-    if (allRated.every(r => +r.rating === myRat)) unanimous = true;
+    (entries||[]).filter(r => resolveId(r.discord,r.email,idMap)===myName && countedRating(r) > 0).forEach(myEntry => {
+      const allRated = (entries||[]).filter(r => sameBook(r, myEntry) && countedRating(r) > 0);
+      if (allRated.length < 2) return;
+      const myRat = countedRating(myEntry);
+      if (allRated.every(r => countedRating(r) === myRat)) unanimous = true;
+    });
   });
 
   // ── Early to Rise: vote before 8am (cutoff-gated) ──
@@ -9249,7 +9342,7 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
   archiveWinners.forEach(({archive:a}) => {
     const myVote = Object.values(a.votes||{}).find(vd=>resolveId(vd.discord,vd.email,idMap)===myName);
     if (!myVote || !myVote.ts || myVote.ts < BADGE_CUTOFF) return;
-    const h = new Date(myVote.ts).getHours();
+    const h = memberLocalHour(myVote.ts, myVote.tzo);
     if (h >= 5 && h < 8) earlyToRise++;
   });
 
@@ -9279,7 +9372,7 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
   Object.values(allReviews).forEach(entries => {
     (entries||[]).forEach(r => {
       if (resolveId(r.discord,r.email,idMap)!==myName) return;
-      const rat = +r.rating;
+      const rat = countedRating(r);
       if (rat >= 1 && rat <= 5) {
         glassHalfFullRatings++;
         if (rat < 3) glassHalfFullValid = false;
@@ -9436,9 +9529,37 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
     else curConsec = 0;
   });
 
+  // ── Progress toward the badges above (shown as "X of Y" to members and admin) ──
+  const _maxOf = o => Object.values(o || {}).reduce((m, v) => Math.max(m, +v || 0), 0);
+  const _bestWindow = arr => { // longest stretch with at most 1 missed month
+    let misses = 0, left = 0, best = 0;
+    for (let right = 0; right < arr.length; right++) {
+      if (!arr[right]) misses++;
+      while (misses > 1) { if (!arr[left]) misses--; left++; }
+      best = Math.max(best, right - left + 1);
+    }
+    return best;
+  };
+  const _yearNow = String(new Date().getFullYear());
+  const _ctcYear = yearFinish[_yearNow] ? _yearNow : Object.keys(yearFinish).sort().pop();
+  const progressExtras = {
+    brokenClockMisses: consecutiveMisses,
+    bestConsistencyWindow: _bestWindow(monthVoted),
+    maxGenreHighRatings: _maxOf(genreHighRatings),
+    maxGenreSuggested: _maxOf(genreSuggestCounts),
+    maxGenreTopHalf: _maxOf(genreTopHalfCounts),
+    maxGenreFinished: _maxOf(genreFinishCounts),
+    maxSameBookMonths: Object.values(suggestByTitle).reduce((m, set) => Math.max(m, set.size), 0),
+    coverToCoverYear: _ctcYear || '',
+    coverToCoverFinished: _ctcYear ? yearFinish[_ctcYear].finished : 0,
+    coverToCoverTotal: _ctcYear ? yearFinish[_ctcYear].total : 0,
+    glassHalfFullRatings, glassHalfFullValid,
+  };
+
   return {
+    ...progressExtras,
     voted, suggestedMonths, reviewed, pickedWinner, suggestedTop3,
-    dnfCount, dnsCount, reviewsWithRating, surveysCompleted, totalSurveys,
+    dnfCount, dnsCount, reviewsWithRating, reviewedStarted, surveysCompleted, totalSurveys,
     nightOwlCount, earlyBird, top1WinCount, top1VoteCount,
     oneStarCount, genreLoyalist, speedFinishCount, lastMinuteCount,
     genresSuggested: genresSuggestedSet.size,
@@ -9460,13 +9581,33 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
     finishedBookIds,
     bookFinishTs,
     // Penny interaction data (sourced from CACHE.pennyMembers at check time)
+    allKeys: myAllKeys,
+    // Penny interaction data (sourced from CACHE.pennyMembers at check time), combined
+    // across every key this member has used: true flags and the highest counts win.
     get pennyRecord() {
       const pm = (typeof CACHE !== 'undefined' && CACHE.pennyMembers) ? CACHE.pennyMembers : {};
-      return pm[myKey] || {};
+      const recs = myAllKeys.map(k => pm[k]).filter(r => r && typeof r === 'object');
+      if (recs.length <= 1) return recs[0] || {};
+      const own = pm[myKey] || {};
+      const out = {};
+      recs.forEach(r => Object.entries(r).forEach(([k, v]) => {
+        const cur = out[k];
+        if (cur === undefined || cur === null || cur === false || cur === '') out[k] = v;
+        else if (typeof v === 'number' && typeof cur === 'number') out[k] = Math.max(cur, v);
+      }));
+      Object.entries(own).forEach(([k, v]) => { if (typeof v !== 'number' && typeof v !== 'boolean' && v != null && v !== '') out[k] = v; });
+      return out;
     },
     // Books this member told Penny about (badges: A Penny for Your Thoughts / The Road Less Traveled)
-    get pennyBroughtTs() { return _pennyBroughtTs(myKey, this.pennyRecord); },
-    get pennyRoadTs()    { return _pennyRoadWinTs(myKey, this.pennyRecord); },
+    get pennyBroughtTs() {
+      const rec = this.pennyRecord;
+      const ts = myAllKeys.map(k => _pennyBroughtTs(k, rec)).filter(Boolean);
+      return ts.length ? Math.min(...ts) : 0;
+    },
+    get pennyRoadTs() {
+      const rec = this.pennyRecord;
+      return myAllKeys.reduce((m, k) => Math.max(m, _pennyRoadWinTs(k, rec) || 0), 0);
+    },
   };
 }
 
@@ -10023,6 +10164,14 @@ function sortMbbByMonth(arr) {
 }
 
 // One badge as a small card (earned or still to earn)
+// "3 of 5 · misses in a row…" with a small bar, for a badge the member hasn't earned yet
+function pfBadgeProgressHtml(b, profile) {
+  const pr = badgeProgress(b.id, profile);
+  if (!pr || pr[0] <= 0) return '';
+  const [have, need, note] = pr;
+  const pct = Math.round((have / need) * 100);
+  return `<span class="pg"><span class="pg-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${need}" aria-valuenow="${have}" aria-label="${esc(b.name)} progress"><i style="width:${pct}%"></i></span><span class="pg-t"><b>${have} of ${need}</b>${note ? ' · ' + esc(note) : ''}</span></span>`;
+}
 function pfBadgeCard(b, isEarned, profile) {
   const tierLabel = { bronze: 'Bronze', silver: 'Silver', gold: 'Gold' };
   const desc = String((typeof b.desc === 'function' ? b.desc(isEarned ? profile : null) : b.desc) || '').replace(/\s*\(from Mar \d+, \d{4}\)/g, '');
@@ -10033,6 +10182,7 @@ function pfBadgeCard(b, isEarned, profile) {
       ${b.tier ? `<span class="tr" style="display:block;">${tierLabel[b.tier] || ''}</span>` : ''}
       <span class="nm" style="display:block;">${esc(b.name)}</span>
       <span class="ds" style="display:block;">${esc(desc)}</span>
+      ${isEarned ? '' : pfBadgeProgressHtml(b, profile)}
       ${isMirror ? '<span class="mm" style="display:block;">See all matches ›</span>' : ''}
     </span>`;
   return isMirror
@@ -10059,6 +10209,17 @@ function renderBadgesTab() {
     [profile.longestReadStreak || 0, 'longest read streak'],
     [profile.longestVoteStreak || 0, 'longest vote streak'],
   ].map(([n, l]) => `<div class="pf-tile"><b>${esc(String(n))}</b><span>${esc(l)}</span></div>`).join('');
+
+  // Almost there: the badges this member is closest to (visible, not organic, not earned, started)
+  const almost = visibleBadges
+    .filter(b => !earnedIds.has(b.id) && !isBadgeOrganic(b.id))
+    .map(b => ({ b, pr: badgeProgress(b.id, profile) }))
+    .filter(x => x.pr && x.pr[0] > 0 && x.pr[0] < x.pr[1])
+    .sort((x, y) => (y.pr[0] / y.pr[1]) - (x.pr[0] / x.pr[1]) || (x.pr[1] - x.pr[0]) - (y.pr[1] - y.pr[0]))
+    .slice(0, 4);
+  const almostHtml = almost.length
+    ? `<div class="pf-cat pf-almost"><div class="pf-ch"><h3>Almost there</h3><span class="c">closest badges</span></div><div class="pf-bg">${almost.map(x => pfBadgeCard(x.b, false, profile)).join('')}</div></div>`
+    : '';
 
   let lockedCount = 0;
   const earnedHtml = [], lockedHtml = [];
@@ -10103,6 +10264,7 @@ function renderBadgesTab() {
 
   area.innerHTML = `<div class="pf-tiles">${tiles}</div>
     ${earnedHtml.length ? earnedHtml.join('') : '<div class="pf-card pf-empty">No badges yet. Vote, read, review and stop by Penny\'s Office to start earning them.</div>'}
+    ${almostHtml}
     ${lockedCount ? `<button type="button" class="pf-locked-btn" aria-expanded="${_pfLockedOpen}" aria-controls="pf-locked" onclick="pfToggleLocked(this)">${PF_ICON.next}Badges still to earn · ${lockedCount} <span>${_pfLockedOpen ? 'Tap to hide' : 'Tap to see what\'s out there'}</span></button>
       <div id="pf-locked" class="pf-locked"${_pfLockedOpen ? '' : ' hidden'}>${lockedHtml.join('')}</div>` : ''}`;
   renderNewBadgeAlert(myKey, profile);
@@ -10703,18 +10865,52 @@ window.adminGrantBadge = adminGrantBadge;
 // ── Badge earner count cache: badgeId → number of members who have earned it ──
 let _badgeEarnerCounts = null;
 
+// badgeId → [{ name, have, need, note, earned }] for every member (badges with a progress count only)
+let _badgeProgressRows = {};
+
 function _buildBadgeEarnerCounts() {
   const members  = buildAllMembersMap();
   const allBadges = getAllBadges({ includeHidden:true, includeDisabled:true });
   const counts = {};
+  const rows = {};
   allBadges.forEach(b => { counts[b.id] = 0; });
+  const idMap = buildIdentityMap();
   members.forEach(m => {
-    const p = computeMemberProfile(m.discord, m.email);
+    const p = computeMemberProfile(m.discord, m.email, { idMap });
     allBadges.forEach(b => {
-      if (hasBadge(b.id, p, m.key)) counts[b.id] = (counts[b.id]||0) + 1;
+      const earned = hasBadge(b.id, p, m.key);
+      if (earned) counts[b.id] = (counts[b.id]||0) + 1;
+      if (!BADGE_PROGRESS[b.id]) return;
+      const pr = earned ? null : badgeProgress(b.id, p);
+      (rows[b.id] = rows[b.id] || []).push({ name: m.name || m.discord || m.key, earned, have: pr ? pr[0] : null, need: pr ? pr[1] : null, note: pr ? pr[2] : '' });
     });
   });
+  // Closest first: earned members last, then by how much of the way there they are
+  Object.values(rows).forEach(list => list.sort((a, b) =>
+    (a.earned - b.earned) || ((b.have != null ? b.have / b.need : -1) - (a.have != null ? a.have / a.need : -1)) || a.name.localeCompare(b.name)));
+  _badgeProgressRows = rows;
   return counts;
+}
+
+function _adminBadgeProgressHtml(b) {
+  const list = _badgeProgressRows[b.id];
+  if (!list || !list.length) return '';
+  const going = list.filter(r => !r.earned && r.have != null);
+  const note = (going[0] || {}).note || '';
+  const close = going.filter(r => r.have > 0).slice(0, 3);
+  const chip = r => `<span style="white-space:nowrap;">${esc(r.name)} <strong>${r.have}/${r.need}</strong></span>`;
+  const summary = close.length ? `Closest: ${close.map(chip).join(', ')}` : 'Nobody has started on this one yet';
+  const id = 'bdg-prog-' + String(b.id).replace(/[^\w-]/g, '');
+  const full = list.map(r => `<div style="display:flex;gap:.5rem;padding:.15rem 0;border-bottom:1px solid var(--border);">
+      <span style="flex:1;">${esc(r.name)}</span>
+      <span style="white-space:nowrap;${r.earned ? 'color:#2d7a3a;' : ''}">${r.earned ? 'earned' : r.have == null ? 'not counting right now' : `${r.have} of ${r.need}`}</span>
+    </div>`).join('');
+  return `<div style="font-size:.72rem;margin-top:.3rem;color:var(--ink,#333);">${summary}
+      <button type="button" onclick="(function(btn){const el=document.getElementById('${id}');const open=el.hidden;el.hidden=!open;btn.textContent=open?'Hide':'Everyone';})(this)" style="background:none;border:none;color:var(--gold,#b8860b);cursor:pointer;font-size:.72rem;padding:0 .2rem;text-decoration:underline;">Everyone</button>
+    </div>
+    <div id="${id}" hidden style="font-size:.74rem;margin-top:.35rem;max-width:360px;">
+      ${note ? `<div style="color:var(--soft);margin-bottom:.25rem;">Counting: ${esc(note)}</div>` : ''}${full}
+    </div>`;
 }
 
 // Collapse-state key prefix for localStorage
@@ -10783,6 +10979,7 @@ function renderAdminBadgeControls() {
       <div style="flex:1;min-width:130px;">
         <div style="font-size:.85rem;font-weight:500;display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;">${esc(b.name)}${b.tier?' <span style="font-size:.68rem;color:var(--soft);">('+tierLabel[b.tier]+' '+b.tier+')</span>':''}${b.adminOnly?' <span style="font-size:.65rem;color:var(--soft);">admin-only</span>':''}${organicLabel} ${earnedPill}</div>
         <div style="font-size:.72rem;color:var(--soft);margin-top:.15rem;">${esc(typeof b.desc === 'function' ? b.desc(null) : b.desc)}</div>
+        ${_adminBadgeProgressHtml(b)}
       </div>
       <div style="display:flex;gap:.4rem;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;">
         <button class="btn btn-sm ${isDisabled?'btn-primary':'btn-secondary'}" onclick="adminToggleBadgeSetting('disabled','${b.id}',${!isDisabled})" title="${isDisabled?'Enable badge — members can earn it':'Disable badge — no one earns it'}">${isDisabled?'Enable':'Disable'}</button>
