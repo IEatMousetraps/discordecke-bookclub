@@ -673,6 +673,7 @@ body.on-penny main { max-width:1060px; }
 .pc-side-note { font:400 .88rem 'DM Sans',sans-serif; color:#dccda8; }
 .pn-col .bm-story-inline { margin:0 auto; padding:0; }
 @container (min-width:760px) { .pn-col:has(> .bm-story) { display:grid; grid-template-columns:190px minmax(0,1fr); gap:22px; align-items:start; } }
+.pn-note { font:400 .88rem/1.45 'DM Sans',sans-serif; color:var(--pn-soft,#dccda8); margin:-4px 2px 2px; }
 /* the door */
 .penny-door-scene { display:grid; grid-template-columns:minmax(0,1.17fr) minmax(0,1fr); background:#2a1a0c; min-height:620px; }
 #admin-penny-preview-inner .penny-door-scene { border-radius:16px; overflow:hidden; }
@@ -13323,6 +13324,7 @@ window.qaDrawerCheck = function() {
 const PENNY_SCENARIOS = [
   {
     // Scenario 1: Reading her book
+    slipPast: 'You slip past the desk and through the door behind it. Behind you, a page turns. If she\'s noticed, she\'s letting you have your quiet.',
     entering: 'The door swings open. Inside is a cozy office with high ceilings. A desk faces the door, and behind it a card catalog rises nearly to the ceiling. Over by the window on the far wall, a woman in glasses is curled up in an armchair, deeply absorbed in a book. She doesn\'t notice you at first. A few seconds pass. She turns a page.',
     action:   'You clear your throat.',
     prompt:   'What do you do?',
@@ -13337,6 +13339,7 @@ const PENNY_SCENARIOS = [
   },
   {
     // Scenario 2: Dusting shelves
+    slipPast: 'You slip past the ladder and through the door behind the desk. Up above, the duster never misses a beat.',
     entering: 'The door swings open. The room is small and warm, with a card catalog that rises almost to the ceiling. A woman in glasses is halfway up its rolling ladder, dusting her way along the top row of drawers.',
     action:   'You clear your throat.',
     prompt:   'What do you do?',
@@ -13654,6 +13657,7 @@ async function renderPennyTabInto(area) {
   let knowsPlants = false;
   let knowsWays = false;
   let heardIntro = false;
+  let knowsShelves = false;
   const plantsHeard = {};
   let newCount = 1;
   if (_profileIdentity && _profileIdentity.key) {
@@ -13686,6 +13690,8 @@ async function renderPennyTabInto(area) {
       ({ card, history: cardHistory } = _pennyCardFromRecord(prev));
       knowsPlants = !!prev.knowsPlants;
       knowsWays = !!(prev.usedTrust || prev.usedCatalog || prev.usedQuiz || prev.usedBrowse);
+      // One chat and one trip to the shelves: from then on they can help themselves at the door
+      knowsShelves = !!(prev.usedChat && prev.usedBrowse);
       // Anyone who has used a way or told her about a book has heard who she is
       heardIntro = !!(prev.heardIntro || knowsWays || prev.usedTell);
       Object.keys(prev).forEach(k => { if (k.startsWith('plant_') && prev[k]) plantsHeard[k.slice(6)] = true; });
@@ -13693,7 +13699,7 @@ async function renderPennyTabInto(area) {
   }
 
   // Store state on the area element so stage functions can read it
-  area._pennyState = { isFirstVisit, memberName, lastRec, lastRecAsked, lastRecNotYet, card, cardHistory, knowsPlants, plantsHeard, knowsWays, heardIntro, visitCount: newCount };
+  area._pennyState = { isFirstVisit, memberName, lastRec, lastRecAsked, lastRecNotYet, card, cardHistory, knowsPlants, plantsHeard, knowsWays, heardIntro, knowsShelves, visitCount: newCount };
 
   // Always start at the door — first visit or return
   _pennyShowDoor(area);
@@ -13703,7 +13709,7 @@ function _pennyShowDoor(area) {
   if (area) area._pennyInChat = false; // a new visit starts outside the chat
   _pennyVisitStartTs = Date.now(); _pcRolledVisit = false; _bmRolledVisit = false; // each visit gets its own postcard and bookmark roll
   if (typeof _artifactLoadMeta === 'function') _artifactLoadMeta(true);   // fresh bookmark list for the drawer
-  if (area) { area._pennyPendingRec = null; area._pennyFollowBook = null; area._pennyFromShelf = false; area._pennyShelfOwn = false; area._pennyAlreadyOut = false; area._pennyChatUsed = {}; area._pennyChatBook = null; }
+  if (area) { area._pennyPendingRec = null; area._pennyFollowBook = null; area._pennyFromShelf = false; area._pennySlipped = ''; area._pennyShelfOwn = false; area._pennyAlreadyOut = false; area._pennyChatUsed = {}; area._pennyChatBook = null; }
   // Outside the door: no record player, and any music stops
   if (area && area.id === 'penny-interaction-area') {
     if (typeof pennyRecordStop === 'function') pennyRecordStop();
@@ -13744,6 +13750,10 @@ function pennyAdvance(stage, areaId) {
     const enterText  = isFirstVisit ? scenario.entering : scenario.returnEntering;
     const enterPrompt = isFirstVisit ? scenario.prompt : scenario.returnPrompt;
     const enterAction = isFirstVisit ? scenario.action : scenario.returnAction;
+    const shortcut = !isFirstVisit && st.knowsShelves;
+    const shortcutBtn = !shortcut ? '' : scenario.slipPast
+      ? `<button class="penny-action-btn" onclick="pennyShelfShortcut('${aid}',this)">Quietly make your way to the shelves in back.</button>`
+      : `<button class="penny-action-btn" onclick="pennyShelfShortcut('${aid}',this)">"Don't mind me, just going to check out the shelves! I can help myself."<span class="penny-btn-sub">Give her a gentle wave and head on back</span></button>`;
     area.innerHTML = `
       <div class="penny-storybook">
         <div class="penny-storybook-inner">
@@ -13751,8 +13761,9 @@ function pennyAdvance(stage, areaId) {
         </div>
       </div>
       <div style="text-align:center;padding:.5rem 1.5rem 1.5rem;">
-        ${enterPrompt ? `<p class="penny-door-prompt" style="margin-bottom:1.2rem;"><em>${enterPrompt}</em></p>` : ''}
-        <button class="penny-action-btn" onclick="pennyAdvance('${nextStage}','${aid}')">${enterAction}</button>
+        ${enterPrompt || shortcut ? `<p class="penny-door-prompt" style="margin-bottom:1.2rem;"><em>${enterPrompt || 'What do you do?'}</em></p>` : ''}
+        <button class="penny-action-btn pn-main" onclick="pennyAdvance('${nextStage}','${aid}')">${enterAction}</button>
+        ${shortcutBtn}
       </div>
     `;
   } else if (stage === 'greeting') {
@@ -13781,6 +13792,30 @@ function pennyAdvance(stage, areaId) {
   }
 }
 
+// The regulars' way in: straight from the office door to the shelves, without a chat first
+function pennyShelfShortcut(areaId, el) {
+  const area = document.getElementById(areaId);
+  if (!area) return;
+  if (el) { el.disabled = true; el.style.opacity = '.5'; }
+  const sc = area._pennyScenario || {};
+  area._pennySlipped = sc.slipPast ? 'quiet' : 'wave';
+  if (!sc.slipPast) _pennyMetKey = _pennyMetId();
+  setTimeout(() => _pennyBranchBrowse(area, sc.slipPast
+    ? `<span class="penny-action">${sc.slipPast}</span>`
+    : `<span class="penny-action">Penny smiles and waves you through with the teapot.</span>
+        <p class="penny-speech">Go right ahead. You know the way.</p>`), 300);
+}
+window.pennyShelfShortcut = pennyShelfShortcut;
+// If she never saw you go in, she's surprised when you come out with a book (said once)
+function _pennySlipSurprise(area) {
+  const quiet = area._pennySlipped === 'quiet';
+  area._pennySlipped = '';
+  if (!quiet) return '';
+  _pennyMetKey = _pennyMetId();
+  return `<span class="penny-action">You carry the book out to her desk. Penny looks up, startled, then laughs.</span>
+        <p class="penny-speech">How long have you been back there?</p>
+        `;
+}
 function _pennyMetId() { return (_profileIdentity && _profileIdentity.key) || '__anon__'; }
 
 function _pennyShowReturnGreeting(area, memberName) {
@@ -14121,7 +14156,7 @@ function _pennyCardFullScene(area) {
   area.innerHTML = `
     <div class="penny-storybook">
       <div class="penny-storybook-inner">
-        <span class="penny-action">Penny picks up her pencil, then glances at her clipboard and pauses.</span>
+        ${_pennySlipSurprise(area)}<span class="penny-action">Penny picks up her pencil, then glances at her clipboard and pauses.</span>
         <p class="penny-speech">Ah — your list is full. I only keep three going for each person, or I lose track.</p>
         <p class="penny-speech">Is there one we can cross off?</p>
       </div>
@@ -15823,7 +15858,7 @@ function _pennyBorrowBtn(area) {
   const onCard = book && card.some(b => normTitleKey(b.title) === normTitleKey(book.title));
   const full = !onCard && card.length >= PENNY_CARD_LIMIT && _pennyActiveKey(area);
   return `<button class="penny-action-btn" onclick="pennyChatTakeBook('${area.id}',this)">"Could I borrow it when you're done?"</button>
-    ${full ? `<p style="font-family:'DM Sans',sans-serif;font-size:11px;color:rgba(240,180,41,.55);margin:-.15rem 0 .2rem;text-align:center;">Penny's list for you is full (${PENNY_CARD_LIMIT} of ${PENNY_CARD_LIMIT}). She'll ask you to cross one off first.</p>` : ''}`;
+    ${full ? `<p class="pn-note">Penny's list for you is full (${PENNY_CARD_LIMIT} of ${PENNY_CARD_LIMIT}). She'll ask you to cross one off first.</p>` : ''}`;
 }
 
 // "Sam", "Sam and Priya", "Sam, Priya and Jo"
@@ -15889,7 +15924,7 @@ function pennyChatTakeBook(areaId, el) {
   const area = document.getElementById(areaId);
   if (!area || !area._pennyChatBook) return;
   if (el) { el.disabled = true; el.style.opacity = '.5'; }
-  setTimeout(() => _pennyShowRecommendation(area, area._pennyChatBook, 'chat'), 300);
+  setTimeout(() => { if (area._pennyChatBook) _pennyShowRecommendation(area, area._pennyChatBook, 'chat'); }, 300);
 }
 window.pennyChatTakeBook = pennyChatTakeBook;
 
@@ -16929,7 +16964,7 @@ function _pshelfBooks() {
   });
 }
 
-function _pennyBranchBrowse(area) {
+function _pennyBranchBrowse(area, intro) {
   const aid = area.id;
   area._pshelf = { books: _pshelfBooks(), wing: 'Fiction', filter: 'all', query: '', list: false, open: null, whyOpen: false };
   area._pshelf.onCard = new Set(_pennyCardGet(area).card.map(b => normTitleKey(b.title)));
@@ -16937,10 +16972,10 @@ function _pennyBranchBrowse(area) {
   area.innerHTML = `
     <div class="penny-storybook">
       <div class="penny-storybook-inner">
-        <span class="penny-action">Penny gestures toward the door behind her desk.</span>
+        ${intro || `<span class="penny-action">Penny gestures toward the door behind her desk.</span>
         <p class="penny-speech">Of course. Everything the club didn't pick lives back there${hasBrought ? ', plus anything members have brought me since' : ''}. Fiction's shelved by author, the rest by subject. Take your time — just put things back where you found them.</p>
         <span class="penny-action" style="margin-top:.4rem;">She settles back behind her desk.</span>
-        <p class="penny-speech">And if you need any help, just come find me. I'll be right here.</p>
+        <p class="penny-speech">And if you need any help, just come find me. I'll be right here.</p>`}
       </div>
     </div>
     <div style="display:flex;justify-content:center;max-width:520px;width:calc(100% - 3rem);margin:0 1.5rem 1.2rem;position:relative;z-index:2;">
@@ -17127,7 +17162,13 @@ window.pennyShelfLeave = function(areaId, el) {
   if (!area) return;
   if (el) { el.disabled = true; el.style.opacity = '.5'; }
   const aid = area.id;
-  const back = PENNY_SHELF_RETURNS[Math.floor(Math.random() * PENNY_SHELF_RETURNS.length)];
+  let back = PENNY_SHELF_RETURNS[Math.floor(Math.random() * PENNY_SHELF_RETURNS.length)];
+  if (area._pennySlipped === 'quiet') {
+    _pennyMetKey = _pennyMetId();
+    back = { action: "Penny looks up as you come back through the door from the stacks, and blinks.",
+      line: "I didn't even hear you go in! Help yourself any time. I mean that.", offer: PENNY_SHELF_RETURNS[0].offer };
+  }
+  area._pennySlipped = '';
   area.innerHTML = `
     <div class="penny-storybook">
       <div class="penny-storybook-inner">
@@ -17674,7 +17715,7 @@ function pennyAccept(areaId) {
   const bmEligible = !!area._pennyBmEligible;
   area._pennyBmEligible = false;
   const bmTitle = (area._pennyLastRec && area._pennyLastRec.title) || '';
-  const reaction = alreadyOut
+  const reaction = _pennySlipSurprise(area) + (alreadyOut
           ? `<span class="penny-action">Penny checks her clipboard and laughs.</span>
         <p class="penny-speech">You already have this one! It's on my list for you. I'm glad it keeps calling to you.</p>`
           : shelfOwn
@@ -17684,7 +17725,7 @@ function pennyAccept(areaId) {
           ? `<span class="penny-action">Penny glances at the spine and smiles.</span>
         <p class="penny-speech">Good eye. That one's been waiting for someone to take it off the shelf.</p>`
           : `<span class="penny-action">Penny beams.</span>
-        <p class="penny-speech">Oh wonderful! I just know you're going to love it. I really do.</p>`;
+        <p class="penny-speech">Oh wonderful! I just know you're going to love it. I really do.</p>`);
   // withBookmark: the drawer scene already showed her reaction and the jotting down,
   // so the goodbye picks up with the bookmark going into the book.
   const render = (withBookmark) => { area.innerHTML = `
