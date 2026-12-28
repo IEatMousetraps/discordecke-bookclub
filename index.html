@@ -512,239 +512,9 @@ div.rs-cover.hm-cover{display:-webkit-box;-webkit-box-orient:vertical;-webkit-li
 @media (max-width:600px) { .artifact-admin-grid { grid-template-columns:1fr; } .artifact-thumb:not(.bm-thumb) { flex-basis:100%; } .pc-modal { padding:.5rem; } .pc-modal-box { padding:1rem .6rem 1.25rem; } }
 
 /* ═══════════════ PENNY'S ═══════════════ */
-#tab-penny { padding: 0; background: #1a1208; }
+#tab-penny { padding: 0; }
 #tab-penny.active { display: block; }
 
-.penny-page {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  background: #1a1208;
-  position: relative;
-  overflow: visible;
-  padding-bottom: 3rem;
-}
-
-/* header */
-.penny-header {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 2rem 0 0;
-  position: relative;
-  z-index: 2;
-}
-.penny-plaque {
-  font-family: 'Playfair Display', serif;
-  color: var(--gold);
-  font-size: 11px;
-  letter-spacing: .25em;
-  text-transform: uppercase;
-  opacity: .7;
-  margin-bottom: .35rem;
-}
-.penny-page-title {
-  font-family: 'Playfair Display', serif;
-  color: var(--gold);
-  font-size: 26px;
-  font-weight: 600;
-  margin: 0;
-  letter-spacing: .04em;
-}
-.penny-est {
-  font-family: 'Playfair Display', serif;
-  color: rgba(240,180,41,.45);
-  font-size: 12px;
-  font-style: italic;
-  margin-top: .2rem;
-}
-.penny-header-divider {
-  width: 120px;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(240,180,41,.35), transparent);
-  margin: 1rem auto 0;
-}
-
-/* silhouette zone */
-.penny-silhouette-zone {
-  width: 100%;
-  height: 220px;
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
-  position: relative;
-  z-index: 2;
-}
-
-/* storybook panel */
-.penny-storybook {
-  background: #f5ecd8;
-  border: 1px solid #c8a96e;
-  border-radius: 3px;
-  max-width: 520px;
-  width: calc(100% - 3rem);
-  margin: 0 1.5rem 1.2rem;
-  position: relative;
-  z-index: 2;
-  box-shadow: 0 0 0 4px #1a1208, 0 0 0 5px rgba(240,180,41,.2);
-}
-.penny-storybook-inner {
-  padding: 1.4rem 1.75rem;
-  position: relative;
-}
-.penny-storybook-inner::before {
-  content: '';
-  position: absolute;
-  top: 0; left: 1.5rem; right: 1.5rem; bottom: 0;
-  border-left: 1px solid rgba(180,140,80,.15);
-  border-right: 1px solid rgba(180,140,80,.15);
-  pointer-events: none;
-}
-.penny-action {
-  font-family: 'Playfair Display', serif;
-  font-style: italic;
-  font-size: 13px;
-  color: #8a6d3b;
-  margin: 0 0 .75rem;
-  display: block;
-  line-height: 1.6;
-  white-space: pre-wrap;
-}
-.penny-speech {
-  font-family: 'Playfair Display', serif;
-  font-size: 15px;
-  color: #2a1d0a;
-  line-height: 1.75;
-  margin: 0;
-  quotes: '\201c' '\201d';
-}
-.penny-speech::before { content: open-quote; }
-.penny-speech::after  { content: close-quote; }
-
-/* option buttons */
-.penny-options {
-  display: flex;
-  flex-direction: column;
-  gap: .6rem;
-  max-width: 520px;
-  width: calc(100% - 3rem);
-  margin: 0 1.5rem 1.2rem;
-  position: relative;
-  z-index: 2;
-}
-.penny-opt-btn {
-  background: transparent;
-  border: 1px solid rgba(240,180,41,.35);
-  border-radius: 2px;
-  color: rgba(240,180,41,.85);
-  font-family: 'Playfair Display', serif;
-  font-size: 13px;
-  font-style: italic;
-  padding: .65rem 1rem;
-  cursor: pointer;
-  text-align: left;
-  transition: all .2s;
-  width: 100%;
-}
-.penny-opt-btn:hover {
-  background: rgba(240,180,41,.08);
-  border-color: rgba(240,180,41,.7);
-  color: var(--gold);
-}
-.penny-opt-btn .opt-label {
-  font-style: normal;
-  font-family: 'DM Sans', sans-serif;
-  font-size: 10px;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  color: rgba(240,180,41,.45);
-  display: block;
-  margin-bottom: .15rem;
-}
-
-/* door / entry scene */
-.penny-door-scene {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 1.5rem 1.5rem 2rem;
-  gap: 1rem;
-  position: relative;
-  z-index: 2;
-}
-.penny-door-sign {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  border: 1px solid rgba(240,180,41,.4);
-  border-radius: 2px;
-  padding: 1.1rem 2.2rem;
-  background: rgba(240,180,41,.04);
-  box-shadow: 0 0 0 4px #1a1208, 0 0 0 5px rgba(240,180,41,.15);
-  margin-bottom: .5rem;
-}
-.penny-door-sign-title {
-  font-family: 'Playfair Display', serif;
-  font-size: 1.6rem;
-  color: var(--gold);
-  letter-spacing: .04em;
-}
-.penny-door-sign-sub {
-  font-family: 'DM Sans', sans-serif;
-  font-size: .72rem;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-  color: rgba(240,180,41,.6);
-  margin-top: .2rem;
-}
-.penny-door-sign-est {
-  font-family: 'Playfair Display', serif;
-  font-style: italic;
-  font-size: .8rem;
-  color: rgba(240,180,41,.4);
-  margin-top: .4rem;
-}
-.penny-door-prompt {
-  font-family: 'Playfair Display', serif;
-  font-size: 14px;
-  color: rgba(240,180,41,.65);
-  text-align: center;
-  margin: 0;
-  line-height: 1.6;
-}
-.penny-action-btn {
-  background: transparent;
-  border: 1px solid rgba(240,180,41,.4);
-  border-radius: 2px;
-  color: rgba(240,180,41,.85);
-  font-family: 'Playfair Display', serif;
-  font-style: italic;
-  font-size: 14px;
-  padding: .75rem 1.25rem;
-  cursor: pointer;
-  transition: background .18s, border-color .18s, color .18s;
-  max-width: 400px;
-  width: 100%;
-  text-align: center;
-  line-height: 1.5;
-}
-.penny-action-btn:hover {
-  background: rgba(240,180,41,.08);
-  border-color: rgba(240,180,41,.75);
-  color: var(--gold);
-}
-
-/* Penny's library card */
-.penny-lcard{max-width:400px;width:calc(100% - 3rem);background:#fbf6e6;border:1px solid #d9c49a;border-top:10px solid #8a6438;border-radius:3px;margin:12px 1.5rem 1.2rem;box-shadow:0 2px 0 #c8a96e;transform:rotate(-.4deg);position:relative;z-index:2;}
-.penny-lcard::after{content:'';position:absolute;top:-17px;left:50%;transform:translateX(-50%);width:64px;height:14px;background:linear-gradient(#cfcfcf,#9a9a9a);border-radius:4px 4px 2px 2px;box-shadow:0 1px 2px rgba(0,0,0,.4);}
-.penny-lcard::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(to bottom,transparent 0 27px,rgba(90,140,200,.18) 27px 28px);pointer-events:none;}
-.penny-lcard h4{margin:0;padding:.55rem .9rem .35rem;font:600 10px 'DM Sans',sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#a33;border-bottom:2px solid rgba(170,50,50,.35);display:flex;justify-content:space-between;gap:.5rem;}
-.penny-lcard h4 span{color:#8a6d3b;letter-spacing:.08em;white-space:nowrap;}
-.penny-lcard-row{display:grid;grid-template-columns:4.2rem 1fr;gap:.6rem;padding:.25rem .9rem;min-height:28px;align-items:center;}
-.penny-lcard-row .d{font:600 11px 'DM Sans',sans-serif;color:#6b5636;font-variant-numeric:tabular-nums;transform:rotate(-2deg);opacity:.85;}
-.penny-lcard-row .t{font:italic 13.5px 'Playfair Display',serif;color:#2a1d0a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.penny-lcard-row.next .t::after{content:' ← asking about this one';font:600 10px 'DM Sans',sans-serif;font-style:normal;color:#a33;letter-spacing:.04em;}
 /* Tell Penny about a book: form fields + her laptop */
 .ptell-form{display:flex;flex-direction:column;gap:.7rem;margin-top:.9rem;}
 .ptell-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;}
@@ -853,197 +623,187 @@ div.rs-cover.hm-cover{display:-webkit-box;-webkit-box-orient:vertical;-webkit-li
 .pshelf-corridor:focus-visible{outline:2px solid var(--gold);outline-offset:3px;}
 .pshelf-empty{color:rgba(243,230,200,.6);font-style:italic;font-family:'Playfair Display',serif;padding:1rem 0;}
 
-/* option cards (Chunk 2) */
-.penny-options-grid {
-  display: flex;
-  flex-direction: column;
-  gap: .5rem;
-  max-width: 520px;
-  width: calc(100% - 3rem);
-  margin: 0 1.5rem 1.2rem;
-  position: relative;
-  z-index: 2;
+/* ── Penny's Office refresh (Dec 2026) ─────────────────────────
+   Colors come from --pn-* and follow the time of day (set by _pennyPaintRoom).
+   _pnArrange puts each scene into .pn-cols: her words left, replies right. */
+.penny-page, #admin-penny-preview-inner { --pn-bg:#1a1208; --pn-card:#2b1e10; --pn-line:#7a5c22; --pn-ink:#ffe9b8; --pn-soft:#dccda8; --pn-paper:#f5ecd8; --pn-paper-ink:#2a1d0a; --pn-paper-soft:#6b5a3a; }
+body.on-penny main { max-width:1060px; }
+.penny-page { background:var(--pn-bg); border-radius:16px; overflow:hidden; position:relative; padding-bottom:26px; color:var(--pn-ink); transition:background .6s; }
+.penny-page[data-pn="door"] { padding-bottom:0; background:#2a1a0c; }
+.pn-room { height:230px; overflow:hidden; }
+.pn-room svg { display:block; width:100%; height:100%; }
+.pn-room .pn-phone { display:none; }
+.penny-page[data-pn="door"] .pn-room, .penny-page[data-pn="shelves"] .pn-room { display:none; }
+.pn-h { font:600 1.7rem/1.2 'Playfair Display',serif; color:var(--gold); margin:0; }
+.pn-wrap { container-type:inline-size; padding:0 24px; }
+.pn-cols { display:flex; flex-direction:column; gap:16px; }
+.pn-col { display:flex; flex-direction:column; gap:14px; min-width:0; }
+.pn-col:empty { display:none; }
+@container (min-width:760px) {
+  .pn-cols.two { display:grid; grid-template-columns:minmax(0,1fr) 380px; gap:22px; align-items:start; }
 }
-.penny-option-card {
-  background: transparent;
-  border: 1px solid rgba(240,180,41,.28);
-  border-radius: 2px;
-  padding: .75rem 1rem;
-  cursor: pointer;
-  transition: background .18s, border-color .18s;
-}
-.penny-option-card:hover {
-  background: rgba(240,180,41,.06);
-  border-color: rgba(240,180,41,.6);
-}
-.penny-option-card.selected {
-  background: rgba(240,180,41,.1);
-  border-color: rgba(240,180,41,.9);
-}
-.penny-option-label {
-  display: block;
-  font-family: 'DM Sans', sans-serif;
-  font-size: 13px;
-  font-weight: 600;
-  color: rgba(240,180,41,.9);
-  margin-bottom: .25rem;
-}
-.penny-option-pitch {
-  display: block;
-  font-family: 'Playfair Display', serif;
-  font-style: italic;
-  font-size: 12px;
-  color: rgba(240,180,41,.55);
-  line-height: 1.5;
-}
-
+.penny-loading { text-align:center; padding:2rem; color:var(--pn-soft,#dccda8); }
+/* her words */
+.penny-storybook { background:#f5ecd8; color:#2a1d0a; border-radius:12px; position:relative; }
+.penny-storybook-inner { padding:22px 24px 24px; }
+.penny-action { display:block; font:400 .92rem/1.55 'DM Sans',sans-serif; color:#6b5a3a; margin:0; white-space:pre-wrap; }
+.penny-speech { font:400 1.18rem/1.6 'Playfair Display',serif; color:#2a1d0a; margin:0; quotes:'\201c' '\201d'; }
+.penny-speech::before { content:open-quote; }
+.penny-speech::after { content:close-quote; }
+.penny-storybook-inner > * + .penny-action { margin-top:14px !important; }
+.penny-storybook-inner > * + .penny-speech { margin-top:9px !important; }
+/* replies */
+.pn-replies { display:flex; flex-direction:column; gap:10px; }
+.penny-door-prompt { font:700 .95rem/1.4 'DM Sans',sans-serif; color:#f5ecd8; margin:0 0 2px; }
+.penny-door-prompt em { font-style:normal; }
+.penny-action-btn { width:100%; min-height:50px; text-align:left; background:var(--pn-card,#2b1e10); border:1px solid var(--pn-line,#7a5c22); border-radius:10px; padding:12px 16px; color:#ffe9b8; font:600 1rem/1.35 'DM Sans',sans-serif; cursor:pointer; transition:border-color .15s,background .15s; }
+.penny-action-btn:hover { border-color:var(--gold); background:rgba(240,180,41,.16); }
+.penny-action-btn:focus-visible, .penny-catalog-drawer:focus-visible, .penny-page button:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
+.penny-action-btn.pn-main { background:var(--gold); border-color:var(--gold); color:#111; }
+.penny-action-btn.pn-main:hover { background:#ffc545; }
+.penny-action-btn.pn-link { width:auto; align-self:flex-start; min-height:44px; background:none; border:none; padding:0 2px; color:var(--gold); text-decoration:underline; text-underline-offset:3px; }
+.penny-action-btn.pn-link:hover { color:#ffd77a; }
+.penny-btn-sub { display:block; margin-top:3px; font:400 .87rem/1.4 'DM Sans',sans-serif; color:var(--pn-soft,#dccda8); }
+.pn-main .penny-btn-sub { color:#3a2c08; }
+.pc-actions .penny-action-btn { width:auto; min-width:220px; text-align:center; }
+.penny-action-btn.pn-main:disabled { opacity:1 !important; background:var(--pn-card,#2b1e10); border-color:var(--pn-line,#7a5c22); color:#c9b88f; }
+.pc-earned { font:400 .92rem/1.5 'DM Sans',sans-serif; }
+.pn-col .pc-earned { text-align:left; margin:0; }
+.pc-flip-btn { font:600 .92rem 'DM Sans',sans-serif; min-height:44px; border-radius:999px; padding:8px 18px; }
+.pc-side-note { font:400 .88rem 'DM Sans',sans-serif; color:#dccda8; }
+.pn-col .bm-story-inline { margin:0 auto; padding:0; }
+@container (min-width:760px) { .pn-col:has(> .bm-story) { display:grid; grid-template-columns:190px minmax(0,1fr); gap:22px; align-items:start; } }
+/* the door */
+.penny-door-scene { display:grid; grid-template-columns:minmax(0,1.17fr) minmax(0,1fr); background:#2a1a0c; min-height:620px; }
+#admin-penny-preview-inner .penny-door-scene { border-radius:16px; overflow:hidden; }
+.pn-door-pic svg { display:block; width:100%; height:100%; max-height:none; }
+.pn-door-say { padding:40px 48px; display:flex; flex-direction:column; justify-content:center; align-items:flex-start; }
+.pn-door-say h2 { font:600 2.25rem/1.3 'Playfair Display',serif; color:#f5ecd8; margin:0; text-wrap:balance; }
+.pn-door-say .penny-door-prompt { margin:22px 0 14px; font-size:1rem; }
+.pn-door-say .penny-action-btn { width:auto; border-radius:999px; padding:13px 26px; font-weight:700; font-size:1.03rem; text-align:center; }
+/* Penny's list */
+.penny-lcard { background:#fffaf0; color:#2a1d0a; border-radius:12px; padding:16px 20px 18px; }
+.penny-lcard h4 { margin:0 0 6px; font:700 .95rem/1.4 'DM Sans',sans-serif; display:flex; justify-content:space-between; gap:10px; }
+.penny-lcard h4 span { font-weight:500; color:#6b5a3a; white-space:nowrap; }
+.penny-lcard-row { display:grid; grid-template-columns:4.4rem minmax(0,1fr); gap:.6rem; padding:7px 0; align-items:baseline; border-top:1px solid #e6d8b8; }
+.penny-lcard-row .d { font:500 .85rem 'DM Sans',sans-serif; color:#6b5a3a; }
+.penny-lcard-row .t { font:600 1.02rem/1.35 'Playfair Display',serif; overflow-wrap:anywhere; }
+.penny-lcard-row.next .t::after { content:'asking about this one'; display:block; font:600 .82rem 'DM Sans',sans-serif; color:#8a5a00; margin-top:2px; }
 /* recommendation card */
-.penny-rec-card {
-  max-width: 520px;
-  width: calc(100% - 3rem);
-  margin: 0 1.5rem 1.2rem;
-  border: 1px solid rgba(240,180,41,.5);
-  border-radius: 2px;
-  padding: 1.2rem 1.5rem 1rem;
-  background: rgba(240,180,41,.04);
-  box-shadow: 0 0 0 4px #1a1208, 0 0 0 5px rgba(240,180,41,.15);
-  position: relative;
-  z-index: 2;
-}
-.penny-rec-card-title {
-  font-family: 'Playfair Display', serif;
-  font-size: 1.1rem;
-  color: var(--gold);
-  margin-bottom: .2rem;
-  line-height: 1.3;
-}
-.penny-rec-card-author {
-  font-family: 'DM Sans', sans-serif;
-  font-size: .8rem;
-  color: rgba(240,180,41,.6);
-  margin-bottom: .5rem;
-}
-.penny-rec-card-meta {
-  font-family: 'DM Sans', sans-serif;
-  font-size: .72rem;
-  color: rgba(240,180,41,.4);
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  margin-bottom: .75rem;
-}
-.penny-rec-card-quote {
-  font-family: 'Playfair Display', serif;
-  font-style: italic;
-  font-size: .85rem;
-  color: rgba(240,180,41,.7);
-  line-height: 1.55;
-  border-top: 1px solid rgba(240,180,41,.15);
-  padding-top: .65rem;
-}
-.penny-rec-card-sig {
-  font-family: 'Playfair Display', serif;
-  font-style: italic;
-  font-size: .75rem;
-  color: rgba(240,180,41,.4);
-  text-align: right;
-  margin-top: .3rem;
-}
-
-/* card catalog zones */
-.penny-catalog-zones {
-  max-width: 520px;
-  width: calc(100% - 3rem);
-  margin: 0 1.5rem 1.2rem;
-  display: flex;
-  flex-direction: column;
-  gap: .4rem;
-  position: relative;
-  z-index: 2;
-  padding-bottom: .5rem;
-}
-.penny-catalog-zone-row {
-  display: flex;
-  gap: .4rem;
-  justify-content: center;
-}
-.penny-catalog-zone-top .penny-catalog-drawer,
-.penny-catalog-zone-bottom .penny-catalog-drawer {
-  width: 100%;
-  max-width: 180px;
-}
-.penny-catalog-zone-middle .penny-catalog-drawer {
-  flex: 1;
-}
-
-/* card catalog drawers */
-.penny-catalog-drawers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .35rem;
-  max-width: 520px;
-  width: calc(100% - 3rem);
-  margin: 0 1.5rem 1.2rem;
-  position: relative;
-  z-index: 2;
-}
-.penny-catalog-drawer {
-  background: transparent;
-  border: 1px solid rgba(240,180,41,.3);
-  border-radius: 2px;
-  color: rgba(240,180,41,.75);
-  font-family: 'DM Sans', sans-serif;
-  font-size: .75rem;
-  font-weight: 600;
-  letter-spacing: .1em;
-  padding: .4rem .65rem;
-  cursor: pointer;
-  transition: background .15s, border-color .15s, color .15s;
-  min-width: 2.2rem;
-  text-align: center;
-}
-.penny-catalog-drawer:hover {
-  background: rgba(240,180,41,.1);
-  border-color: rgba(240,180,41,.8);
-  color: var(--gold);
-}
-
-/* closer line */
-.penny-closer {
-  font-family: 'Playfair Display', serif;
-  font-style: italic;
-  font-size: 11px;
-  color: rgba(240,180,41,.4);
-  text-align: center;
-  max-width: 520px;
-  width: calc(100% - 3rem);
-  margin: 0 1.5rem 2rem;
-  position: relative;
-  z-index: 2;
-}
-
-/* loading / error state */
-.penny-loading {
-  font-family: 'Playfair Display', serif;
-  font-style: italic;
-  color: rgba(240,180,41,.5);
-  font-size: 14px;
-  text-align: center;
-  padding: 2rem;
-}
-/* Record player */
+.penny-rec-card { background:#fffaf0; border:1px solid #d9c49a; border-radius:12px; padding:20px 22px; color:#2a1d0a; display:flex; gap:18px; align-items:flex-start; }
+.penny-rec-card > div { min-width:0; flex:1; }
+.penny-rec-cover { width:88px; height:132px; flex:none; border-radius:5px; object-fit:cover; box-shadow:0 2px 8px rgba(0,0,0,.25); }
+.penny-rec-card-title { font:700 1.3rem/1.25 'Playfair Display',serif; }
+.penny-rec-card-author { font:400 .95rem 'DM Sans',sans-serif; color:#6b5a3a; margin-top:3px; }
+.penny-rec-card-meta { font:400 .9rem/1.45 'DM Sans',sans-serif; color:#6b5a3a; margin-top:8px; }
+.penny-rec-card-quote { font:italic 400 1.07rem/1.45 'Playfair Display',serif; margin-top:12px; }
+.penny-rec-card-sig { font:400 .9rem 'DM Sans',sans-serif; color:#6b5a3a; margin-top:4px; }
+/* card catalog */
+.penny-catalog-zones { background:#6b4320; border-radius:12px; padding:14px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.penny-catalog-zone-row { display:contents; }
+.penny-catalog-zone-top .penny-catalog-drawer, .penny-catalog-zone-bottom .penny-catalog-drawer { grid-column:2; }
+.penny-catalog-zone-middle .penny-catalog-drawer:first-child { grid-column:1; }
+.penny-catalog-drawer { min-height:78px; background:#a87040; border:3px solid #4f3015; border-radius:8px; padding:9px 6px 10px; display:flex; flex-direction:column; align-items:center; justify-content:space-between; gap:8px; box-shadow:inset 0 4px 0 #bd8450; cursor:pointer; transition:transform .15s,background .15s; }
+.penny-catalog-drawer:hover { background:#b97d49; transform:translateY(3px); }
+.penny-catalog-drawer span { background:#fbf3dd; border:2px solid #d8a94a; border-radius:3px; padding:3px 9px; color:#2a1d0a; font:700 .9rem/1.2 'DM Sans',sans-serif; white-space:nowrap; }
+.penny-catalog-drawer::after { content:''; width:30px; height:10px; border-radius:0 0 9px 9px; background:#f3cd6b; }
+.penny-closer { font:italic 400 1rem 'Playfair Display',serif; color:#e6cf9e; margin:0; }
+/* record player */
 .penny-record[hidden], .penny-record-player[hidden], .penny-record-caption[hidden], [data-penny-music-aside][hidden] { display:none !important; }
-.penny-record { display:flex; flex-direction:column; align-items:center; gap:.5rem; margin:.2rem 0 1rem; position:relative; z-index:2; }
-.penny-record-btn { display:inline-flex; align-items:center; gap:.55rem; background:rgba(240,180,41,.1); border:1px solid rgba(240,180,41,.65); border-radius:999px; color:var(--gold); font-family:'Playfair Display',serif; font-style:italic; font-size:14px; padding:.45rem 1.15rem .45rem .55rem; cursor:pointer; transition:background .18s,border-color .18s,box-shadow .18s; animation:pennyRecordGlow 2.8s ease-in-out infinite; }
-.penny-record-btn:hover, .penny-record-btn:focus-visible { background:rgba(240,180,41,.18); border-color:var(--gold); outline:none; animation:none; box-shadow:0 0 14px rgba(240,180,41,.4); }
-.penny-record-btn.is-playing, .penny-record-btn.has-played { animation:none; }
-.penny-record-disc { width:22px; height:22px; flex-shrink:0; border-radius:50%; background:radial-gradient(circle, var(--gold) 0 2px, #1a1208 2.5px 3.5px, #b07a1a 4px 6px, #1a1208 6.5px 7px, #2a1d0a 7.5px 10px, #1a1208 10.5px); box-shadow:0 0 0 1px rgba(240,180,41,.5); }
+.penny-record { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; padding:20px 24px 18px; position:relative; }
+.penny-record-btn { display:inline-flex; align-items:center; gap:9px; min-height:44px; background:var(--gold); color:#111; border:none; border-radius:999px; padding:9px 18px; font:700 .92rem 'DM Sans',sans-serif; cursor:pointer; }
+.penny-record-btn:hover { background:#ffc545; }
+.penny-record-disc { width:22px; height:22px; flex:none; border-radius:50%; background:radial-gradient(circle,var(--gold) 0 3px,#1a1208 3.5px 5px,#8a6d3b 5.5px 6px,#1a1208 6.5px); }
 .penny-record-btn.is-playing .penny-record-disc { animation:pennyRecordSpin 1.8s linear infinite; }
-@keyframes pennyRecordGlow { 0%,100% { box-shadow:0 0 0 0 rgba(240,180,41,0); } 50% { box-shadow:0 0 12px 2px rgba(240,180,41,.35); } }
 @keyframes pennyRecordSpin { to { transform:rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .penny-record-btn, .penny-record-btn.is-playing .penny-record-disc { animation:none; } }
-.penny-record-player { width:min(520px, calc(100vw - 3rem)); aspect-ratio:16/9; border:6px solid #5a3e20; outline:1px solid rgba(240,180,41,.35); outline-offset:3px; border-radius:4px; overflow:hidden; background:#000; box-shadow:0 10px 24px rgba(0,0,0,.45); }
+.penny-record-player { grid-column:1/-1; width:min(520px,100%); aspect-ratio:16/9; margin:0 auto; border:6px solid #5a3e20; border-radius:10px; overflow:hidden; background:#000; }
 .penny-record-player iframe { width:100%; height:100%; display:block; border:0; }
-.penny-record-caption { font-family:'Playfair Display',serif; font-style:italic; font-size:12px; color:rgba(240,180,41,.5); }
+.penny-record-caption { grid-column:1/-1; text-align:center; font:400 .88rem 'DM Sans',sans-serif; color:var(--pn-soft); }
+.penny-page[data-pn="shelves"] .penny-record { padding-bottom:0; }
+.penny-page[data-pn="shelves"] .penny-record:not(.playing) { display:none; }
+.penny-page[data-pn="shelves"] .penny-record .pn-h { display:none; }
+.penny-page[data-pn="shelves"] .penny-record-btn { grid-column:1/-1; justify-self:end; }
+.pn-shelfhead { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; padding-top:22px; }
+.penny-action-btn.pn-back { width:auto; min-height:44px; border-radius:999px; padding:9px 18px; font-size:.92rem; }
+@media (prefers-reduced-motion:reduce) { .penny-record-btn.is-playing .penny-record-disc { animation:none; } .penny-page, .penny-catalog-drawer { transition:none; } }
+@media (max-width:700px) {
+  body.on-penny main { padding:0; }
+  .penny-page { border-radius:0; min-height:calc(100vh - 72px); padding-bottom:calc(7rem + env(safe-area-inset-bottom)); }
+  .penny-page[data-pn="door"] { padding-bottom:calc(5rem + env(safe-area-inset-bottom)); }
+  .pn-room { height:200px; }
+  .pn-room .pn-wide { display:none; }
+  .pn-room .pn-phone { display:block; }
+  .pn-wrap { padding:0 16px; }
+  .penny-record { padding:16px 16px 0; min-height:0; }
+  .penny-record:not(.playing) { padding-bottom:0; }
+  .penny-record .pn-h { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+  .penny-page[data-pn="room"] .penny-record-btn { position:absolute; left:12px; top:-190px; }
+  .penny-record.playing { padding-bottom:14px; }
+  .penny-storybook-inner { padding:17px 18px 19px; }
+  .penny-speech { font-size:1.1rem; line-height:1.55; }
+  .penny-door-scene { display:block; min-height:0; }
+  .pn-door-pic { height:400px; }
+  .pn-door-say { padding:18px 16px 24px; }
+  .pn-door-say h2 { font-size:1.55rem; }
+  .pn-door-say .penny-door-prompt { margin:12px 0 12px; }
+  .pn-door-say .penny-action-btn { width:100%; }
+  .penny-rec-card { padding:17px 16px; gap:14px; }
+  .penny-rec-cover { width:76px; height:114px; }
+}
+/* telling Penny about a book */
+.ptell-f > span { font:600 .9rem 'DM Sans',sans-serif; color:#2a1d0a; letter-spacing:0; text-transform:none; }
+.ptell-f input, .ptell-f select, .ptell-f textarea { font:400 1rem 'DM Sans',sans-serif; min-height:46px; border-radius:9px; border:1px solid #b89a5c; padding:10px 14px; background:#fff; }
+.ptell-f textarea { line-height:1.5; }
+.ptell-err { font-size:.92rem; color:#a32a1a; }
+.ptell-laptop { width:100%; max-width:560px; margin:0 auto; }
+.ptell-screen { background:#10201b; border:12px solid #3a3a3d; border-bottom-width:14px; border-radius:14px 14px 0 0; padding:14px 16px 16px; font-size:.87rem; line-height:1.8; width:calc(100% - 28px); }
+.ptell-head { font-size:.82rem; }
+.ptell-head span:last-child { color:#cdbf9f; }
+.ptell-row .l { color:#b9c9ae; }
+.ptell-base { width:100%; height:13px; background:#55555a; }
+/* her shelves */
+.pshelf { width:100%; max-width:none; margin:0; }
+.pshelf-controls { gap:10px; margin-bottom:12px; }
+.pshelf-controls input { min-height:46px; background:#fffaf0; border:1px solid #b89a5c; border-radius:9px; color:#2a1d0a; padding:10px 14px; font:400 1rem 'DM Sans',sans-serif; flex:1 1 240px; }
+.pshelf-controls input::placeholder { color:#7a6a48; }
+.pshelf-chip { min-height:44px; border:1px solid var(--pn-line,#7a5c22); color:#ffe9b8; padding:8px 16px; font:600 .92rem 'DM Sans',sans-serif; }
+.pshelf-legend, .pshelf-count { font-size:.88rem; color:var(--pn-soft,#dccda8); }
+.pshelf-corridors { display:flex; gap:0; background:var(--pn-card,#2b1e10); border-radius:10px; padding:4px; margin:10px 0 8px; max-width:440px; }
+.pshelf-corridor { flex:1; background:none; border:none; border-radius:7px; box-shadow:none; color:#ffe9b8; padding:8px 14px; }
+.pshelf-corridor:hover { background:rgba(240,180,41,.14); }
+.pshelf-corridor .nm { font:700 1rem 'DM Sans',sans-serif; letter-spacing:0; text-transform:none; }
+.pshelf-corridor .ct { font:400 .82rem 'DM Sans',sans-serif; color:var(--pn-soft,#dccda8); }
+.pshelf-corridor[aria-selected="true"] .ct { color:#3a2c08; }
+.pshelf-ranges { grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:10px 34px; }
+.pshelf-range { margin:14px 0 12px; }
+.pshelf-sign { font:600 1.18rem 'Playfair Display',serif; color:#f5ecd8; margin-bottom:12px; }
+.pshelf-sign small { font:400 .85rem 'DM Sans',sans-serif; color:var(--pn-soft,#dccda8); }
+.pshelf-plank { gap:13px 4px; padding:0 10px 13px; background:repeating-linear-gradient(to bottom,transparent 0 186px,#a06a38 186px 195px,#5e3b1c 195px 199px); }
+.pshelf-slot { height:186px; }
+.pshelf-spine { border-radius:4px 4px 0 0; }
+.pshelf-spine:hover, .pshelf-spine:focus-visible { transform:translateY(-6px); }
+.pshelf-spine.open { transform:translateY(-8px); outline:3px solid var(--gold); }
+.pshelf-spine .t { font-size:.83rem; padding:9px 0 4px; max-height:calc(100% - 30px); }
+.pshelf-spine .lbl { font-size:.68rem; width:auto; padding:3px; border-radius:2px; margin-bottom:6px; }
+.pshelf-detail { background:#f5ecd8; border:none; border-radius:12px; box-shadow:none; padding:20px 22px; }
+.pshelf-detail h3 { font-size:1.3rem; font-weight:700; line-height:1.25; }
+.pshelf-detail .by { color:#6b5a3a; font-size:.95rem; }
+.pshelf-pill { font-size:.82rem; padding:2px 10px; }
+.pshelf-meta { font-size:.88rem; color:#6b5a3a; }
+.pshelf-origin { font-size:.93rem; line-height:1.5; }
+.pshelf-why { font-size:.95rem; border-left:none; padding:0; }
+.pshelf-why .lab, .pshelf-hand span { font:600 .87rem 'DM Sans',sans-serif; letter-spacing:0; text-transform:none; color:#6b5a3a; }
+.pshelf-why button { font-size:.9rem; min-height:36px; }
+.pshelf-hand { font-size:1rem; border-radius:8px; padding:12px 14px; transform:none; }
+.pshelf-dbtns { gap:10px; margin-top:15px; }
+.pshelf-dbtns button { min-height:46px; border-radius:9px; padding:10px 18px; font:600 .95rem 'DM Sans',sans-serif; background:#fff; border-color:#b89a5c; }
+.pshelf-dbtns button.primary { background:var(--gold); border-color:var(--gold); color:#111; font-weight:700; }
+.pshelf-oncard { font-size:.93rem; color:#6b5a3a; }
+.pshelf-row { min-height:52px; }
+.pshelf-row .code { font-size:.72rem; }
+.pshelf-row .tt { font-size:1.02rem; }
+.pshelf-row .tt small { font-size:.88rem; color:var(--pn-soft,#dccda8); }
+.pshelf-empty { font-size:1rem; color:#e6cf9e; }
 /* ═══════════════ END PENNY'S ═══════════════ */
 
 /* ═══════════════ NAV v2 (core tabs + Penny's + More) ═══════════════ */
@@ -2029,47 +1789,13 @@ button.pf-bdg{cursor:pointer;}
 
 <!-- ══════════════ PENNY'S ══════════════ -->
 <div id="tab-penny" class="section">
-<div class="penny-page" id="penny-page">
+<div class="penny-page" id="penny-page" data-pn="door">
 
-  <!-- Silhouette -->
-  <div class="penny-silhouette-zone">
-    <svg width="380" height="220" viewBox="0 0 380 220" role="img" aria-label="An empty desk with a lamp and books">
-      <ellipse cx="190" cy="216" rx="160" ry="7" fill="#f0b429" opacity="0.06"/>
-      <!-- Lamp -->
-      <ellipse cx="68" cy="202" rx="20" ry="5" fill="#5a3e20"/>
-      <rect x="64" y="148" width="7" height="56" rx="3" fill="#5a3e20"/>
-      <circle cx="67" cy="148" r="5" fill="#5a3e20"/>
-      <rect x="67" y="145" width="36" height="6" rx="3" fill="#5a3e20"/>
-      <circle cx="103" cy="148" r="5" fill="#5a3e20"/>
-      <path d="M88 130 L118 130 L126 155 L80 155 Z" fill="#5a3e20"/>
-      <path d="M92 132 L114 132 L120 152 L84 152 Z" fill="#7a5530" opacity="0.6"/>
-      <path d="M84 155 L122 155 L136 205 L70 205 Z" fill="#f0b429" opacity="0.05"/>
-      <ellipse cx="103" cy="204" rx="26" ry="4" fill="#f0b429" opacity="0.09"/>
-      <!-- Chair — drawn before desk so desk edge occludes the bottom -->
-      <!-- Left arm -->
-      <rect x="196" y="178" width="9" height="30" rx="3" fill="#5a3e20"/>
-      <rect x="194" y="175" width="13" height="6" rx="3" fill="#6b4b26"/>
-      <!-- Right arm -->
-      <rect x="239" y="178" width="9" height="30" rx="3" fill="#5a3e20"/>
-      <rect x="237" y="175" width="13" height="6" rx="3" fill="#6b4b26"/>
-      <!-- Back cushion -->
-      <rect x="198" y="130" width="48" height="74" rx="7" fill="#5a3e20"/>
-      <rect x="201" y="133" width="42" height="69" rx="5" fill="#6b4b26"/>
-      <line x1="202" y1="165" x2="242" y2="165" stroke="#4a3018" stroke-width="1" opacity="0.3"/>
-      <line x1="222" y1="134" x2="222" y2="200" stroke="#4a3018" stroke-width="1" opacity="0.25"/>
-      <rect x="208" y="135" width="27" height="5" rx="2" fill="#7a5530" opacity="0.35"/>
-      <!-- Desk drawn over chair bottom -->
-      <rect x="38" y="202" width="304" height="9" rx="2" fill="#4a3018"/>
-      <rect x="38" y="209" width="304" height="11" rx="1" fill="#3a2410"/>
-      <!-- Books on desk -->
-      <rect x="145" y="181" width="8" height="21" rx="1" fill="#f0b429" opacity="0.75"/>
-      <rect x="154" y="176" width="9" height="26" rx="1" fill="#c8853a" opacity="0.8"/>
-      <rect x="164" y="183" width="7" height="19" rx="1" fill="#f0b429" opacity="0.5"/>
-      <rect x="172" y="178" width="8" height="24" rx="1" fill="#8a5a20" opacity="0.7"/>
-    </svg>
-  </div>
+  <!-- The office picture (drawn by _pennyPaintRoom; changes with the time of day) -->
+  <div class="pn-room" id="penny-room"></div>
   <!-- Record player: plays "The Box Marked S.R.R" playlist, only when a member asks -->
   <div class="penny-record" id="penny-record" hidden>
+    <h2 class="pn-h">Penny's Office</h2>
     <button type="button" class="penny-record-btn" id="penny-record-btn" onclick="pennyRecordToggle()"><span class="penny-record-disc" aria-hidden="true"></span><span id="penny-record-label">Put on a record</span></button>
     <div class="penny-record-player" id="penny-record-player" hidden></div>
     <div class="penny-record-caption" id="penny-record-caption" hidden>Playing from the box marked S.R.R.</div>
@@ -2077,7 +1803,7 @@ button.pf-bdg{cursor:pointer;}
 
   <!-- Main interaction area — rendered by JS -->
   <div id="penny-interaction-area" class="penny-loading">
-    <p style="font-family:'Playfair Display',serif;font-style:italic;color:rgba(240,180,41,.5);font-size:14px;">Loading Penny's…</p>
+    <p>Loading Penny's…</p>
   </div>
 
 </div>
@@ -13655,6 +13381,161 @@ const PENNY_OPTIONS = [
   }
 ];
 
+// ── The office picture: Penny's room at this time of day ──────
+// Uses the clock on the member's own device (no location). Sunrise and sunset follow the month,
+// worked out for Columbus, Ohio, so 5:30pm is dark in December and sunny in June.
+function _pennySun(d) {
+  const day = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5), r = Math.PI / 180, lat = 40 * r;
+  const decl = -23.44 * r * Math.cos(2 * Math.PI * (day + 10) / 365);
+  const half = Math.acos((Math.sin(-0.833 * r) - Math.sin(lat) * Math.sin(decl)) / (Math.cos(lat) * Math.cos(decl))) / r / 15;
+  const b = 2 * Math.PI * (day - 81) / 364, eot = (9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b)) / 60;
+  const y = d.getFullYear(), std = Math.max(new Date(y, 0, 1).getTimezoneOffset(), new Date(y, 6, 1).getTimezoneOffset());
+  const noon = 12.53 - eot + (d.getTimezoneOffset() < std ? 1 : 0); // daylight saving
+  return { rise: noon - half, set: noon + half };
+}
+function _pennyPhase(d) {
+  d = d || new Date();
+  const h = d.getHours() + d.getMinutes() / 60, s = _pennySun(d);
+  if (h < s.rise - 0.5 || h >= s.set + 0.35) return 'night';
+  if (h < s.rise + 1.25) return 'morning';
+  return h < s.set - 0.8 ? 'day' : 'sunset';
+}
+const PENNY_ROOM = {
+  morning: { page: ['#33220f', '#443019', '#8d6c2c'], wall: '#dcb585', floor: '#8a5b38', sky: ['#f7b98f', '#bfe0ea'], tree: ['#5d7a48', '#6b4a2e'], beam: ['#ffe3c0', .26], tint: ['#ffb27a', .1], may: ['#5c8f4c', '#73a75c', '#5f93b0'], alt: 'in the early morning, with the sun coming up outside the window' },
+  day:     { page: ['#3a2814', '#4c371e', '#947232'], wall: '#dcb878', floor: '#91603a', sky: ['#8fcbea', '#d3edf5'], tree: ['#5f9a52', '#6b4a2e'], beam: ['#fff6da', .34], tint: null, may: ['#5a9a4a', '#74b45c', '#5f93b0'], alt: 'in the daytime, with sunlight coming through the window' },
+  sunset:  { page: ['#2a1a0c', '#3b2814', '#85632a'], wall: '#b67a4a', floor: '#653c22', sky: ['#6a4a86', '#f59a4c'], tree: ['#4a4636', '#38261c'], beam: ['#ffb25e', .3], tint: ['#7a2f14', .26], may: ['#587a3e', '#6f9049', '#5f93b0'], glow: 230, alt: 'at sunset, with the lamp on' },
+  night:   { page: ['#1a1208', '#2b1e10', '#7a5c22'], wall: '#3a2712', floor: '#24170a', sky: ['#13263f', '#27466a'], tree: ['#142a24', '#120f0c'], beam: null, tint: null, may: ['#355c3c', '#41704a', '#4a6f86'], glow: 330, alt: 'at night, with the lamp on and the moon outside the window' }
+};
+function _pennyRoomSvg(phase, phone) {
+  const P = PENNY_ROOM[phase], N = phase === 'night', k = phone ? 'p' : 'w', c = (d, n) => N ? n : d;
+  const frame = c('#f3e6c8', '#7d5430'), leaf = c('#4f8a55', '#41704a');
+  const R = (x, y, w, h, f, rx) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"${rx ? ` rx="${rx}"` : ''}/>`;
+  const O = (x, y, r, f) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`;
+  const L = (d, s, w) => `<path d="${d}" stroke="${s}" stroke-width="${w}" fill="none"/>`;
+  const F = (d, f) => `<path d="${d}" fill="${f}"/>`;
+  const sun = { morning: O(846, 112, 15, '#fff0b8'), day: O(850, 56, 14, '#fff3a6') + F('M930 60h34a8 8 0 0 0 0-14 13 13 0 0 0-24-3 9 9 0 0 0-10 17z', '#fff'), sunset: O(848, 122, 17, '#ffd36b'),
+    night: F('M858 44a14 14 0 1 0 10 22 12 12 0 0 1-10-22z', '#f6ecc9') + [[836, 92], [884, 40], [893, 104], [972, 44], [832, 40]].map(s => O(s[0], s[1], 1.7, '#f6ecc9')).join('') }[phase];
+  const win = R(812, 20, 184, 134, frame, 4) + R(822, 30, 164, 114, `url(#pnS${k})`) + sun + F('M822 144v-12c40-10 110-10 164 0v12z', P.tree[0]) + F('M938 144c4-22 2-34-2-44l8 8 6-14 2 16 10-8c-8 14-10 26-8 42z', P.tree[1])
+    + F('M912 92c-8-14 4-26 14-24 2-14 24-18 32-6 14-4 24 6 20 18 8 10 0 22-12 20-8 8-20 8-26 0-12 4-24 2-28-8z', P.tree[0]) + L('M904 30v114M822 86h164', frame, 6);
+  const chair = R(842, 140, 96, 90, c('#2f6b6a', '#1f4a4a'), 20) + R(826, 176, 26, 58, c('#3f8281', '#2b5f5e'), 11) + R(928, 176, 26, 58, c('#3f8281', '#2b5f5e'), 11) + R(846, 186, 88, 30, c('#4b9492', '#356d6c'), 9);
+  const miranda = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})">${F('M0 0c-4-34-24-46-36-42 0 18 14 30 34 34-6-32-2-52 16-64 12 16 4 44-12 64 14-18 30-24 40-18-4 18-20 26-38 28z', leaf)}${F('M-17-3h36l-6 34h-24z', '#c8693f')}</g>`;
+  const may = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})">${F('M-2.5 0v-46h5V0z', '#6b4a2e')}${O(-12, -54, 16, P.may[0])}${O(13, -53, 16, P.may[0])}${O(0, -69, 18, P.may[1])}${O(0, -50, 14, P.may[0])}${[[-15, -66], [4, -78], [17, -62], [-3, -54], [11, -46], [-18, -48]].map(f => O(f[0], f[1], 4.6, '#f08a24') + O(f[0] - 1.4, f[1] - 1.6, 1.3, '#ffc27a')).join('')}${F('M-16-4h32l-4 31a4 4 0 0 1-4 3H-8a4 4 0 0 1-4-3z', P.may[2])}${R(-18, -8, 36, 8, P.may[2], 3)}</g>`;
+  const desk = R(424, 122, 58, 80, c('#a8442e', '#8a4b32'), 14) + R(432, 130, 42, 60, c('#c05a40', '#a35c3e'), 9) + R(330, 196, 250, 12, '#6b4320', 2) + R(342, 208, 226, 52, '#8a5a30') + R(366, 218, 70, 22, '#a06b3a', 2) + R(474, 218, 70, 22, '#a06b3a', 2)
+    + O(401, 229, 3, '#f3cd6b') + O(509, 229, 3, '#f3cd6b') + F('M352 196h36c0-5-8-7-15-7v-42h-6v42c-7 0-15 2-15 7z', '#c99a3c') + F('M352 120h36l12 29h-60z', '#3d7a52')
+    + [[492, 150, 12, '#f0b429'], [505, 142, 14, '#b9472f'], [520, 154, 10, '#3d6f8c'], [531, 146, 13, '#f6ecd4'], [545, 152, 11, '#5f8a55']].map(b => R(b[0], b[1], b[2], 196 - b[1], b[3])).join('');
+  const catalog = R(300, 22, 330, 186, `url(#pnD${k})`) + R(292, 12, 346, 12, '#8a5a30', 3) + L('M590 16l22 192M608 14l22 194', '#5e3b1c', 5) + L('M594 48h18M597.5 80h18M601 112h18M605 144h18M608.5 176h18', '#5e3b1c', 4);
+  const nook = R(96, 60, 120, 8, '#8a5a30', 2) + R(108, 30, 12, 30, '#3d6f8c') + R(122, 24, 14, 36, '#b9472f') + R(138, 32, 11, 28, '#f0b429') + F('M184 44h22l-3 16h-16z', '#c8693f') + L('M188 50c-8 20-2 34-8 52M200 50c6 22-2 38 4 60M194 50c0 18 4 26 0 42', leaf, 3)
+    + R(80, 176, 150, 50, '#8a5a30', 3) + R(72, 166, 166, 11, '#6b4320', 2) + F('M108 166c-4-24 4-32 20-32s24 8 20 32z', '#3d6f8c') + L('M148 146l14-6M116 138c4-14 20-14 24 0', '#3d6f8c', 5) + F('M180 150h24v10c0 4-4 6-12 6s-12-2-12-6z', '#fff');
+  const player = R(686, 172, 58, 52, '#8a5a30', 3) + R(680, 160, 70, 14, '#5e3b1c', 3) + '<ellipse cx="710" cy="158" rx="24" ry="6" fill="#1a1208"/><ellipse cx="710" cy="158" rx="7" ry="2" fill="#f0b429"/>' + L('M738 158v-14l-16 10', '#e8dcc0', 3);
+  const seat = phone ? `<g transform="translate(-184 0)">${win}${chair}</g>${miranda(614, 212, .82)}${may(782, 216, .86)}` : win + chair + miranda(796, 204, 1.05) + may(982, 212, 1) + player;
+  const light = (P.tint ? `<rect width="1060" height="260" fill="${P.tint[0]}" opacity="${P.tint[1]}"/>` : '')
+    + (P.beam ? `<polygon points="${phone ? '638,40 638,144 520,260 380,260' : '822,40 822,144 640,260 400,260'}" fill="${P.beam[0]}" opacity="${P.beam[1]}"/>` : '')
+    + (P.glow ? `<rect width="1060" height="260" fill="url(#pnG${k})"/>` + F('M352 120h36l12 29h-60z', '#f7d67a') : '');
+  return `<svg class="${phone ? 'pn-phone' : 'pn-wide'}" viewBox="${phone ? '336 14 480 246' : '0 0 1060 260'}" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Penny's office ${P.alt}">
+<defs><pattern id="pnD${k}" width="30" height="21" patternUnits="userSpaceOnUse">${R(0, 0, 30, 21, c('#7a4e28', '#4a2f17'))}${R(1.5, 1.5, 27, 18, c('#a87040', '#6b4524'), 2)}${R(1.5, 1.5, 27, 5, c('#bd8450', '#7d5430'), 2)}${R(11, 9, 8, 4, c('#f3cd6b', '#d6a13f'), 1)}</pattern>
+<linearGradient id="pnS${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.sky[0]}"/><stop offset="1" stop-color="${P.sky[1]}"/></linearGradient>
+${P.glow ? `<radialGradient id="pnG${k}" gradientUnits="userSpaceOnUse" cx="370" cy="140" r="${P.glow}"><stop offset="0" stop-color="#f0b429" stop-opacity=".45"/><stop offset="1" stop-color="#f0b429" stop-opacity="0"/></radialGradient>` : ''}</defs>
+${R(0, 0, 1060, 260, P.wall)}${R(0, 206, 1060, 54, P.floor)}${catalog}${seat}${desk}${phone ? '' : nook}${light}</svg>`;
+}
+let _pennyPhaseNow = '';
+function _pennyPaintRoom() {
+  const page = document.getElementById('penny-page'), room = document.getElementById('penny-room');
+  if (!page || !room) return;
+  const ph = _pennyPhase();
+  if (ph === _pennyPhaseNow) return;
+  _pennyPhaseNow = ph;
+  room.innerHTML = _pennyRoomSvg(ph, false) + _pennyRoomSvg(ph, true);
+  ['--pn-bg', '--pn-card', '--pn-line'].forEach((v, i) => page.style.setProperty(v, PENNY_ROOM[ph].page[i]));
+}
+// The light outside changes while someone's visiting, too
+setInterval(() => { if (document.getElementById('tab-penny')?.classList.contains('active')) _pennyPaintRoom(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) _pennyPaintRoom(); });
+
+const PENNY_DOOR_SVG = `<svg viewBox="0 0 560 620" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A wooden door with warm light in its window. A plaque on the wall beside it says Penny's Office, recommended reading, established 2026.">
+<defs><linearGradient id="pnDoorG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe2a0"/><stop offset="1" stop-color="#f3b95c"/></linearGradient><radialGradient id="pnDoorR"><stop offset="0" stop-color="#ffcf6b" stop-opacity=".5"/><stop offset="1" stop-color="#ffcf6b" stop-opacity="0"/></radialGradient></defs>
+<rect width="560" height="620" fill="#4a3218"/><rect y="400" width="560" height="220" fill="#38240f"/><path d="M0 400h560" stroke="#7a5630" stroke-width="10"/><rect y="566" width="560" height="54" fill="#6b4526"/><ellipse cx="206" cy="260" rx="290" ry="300" fill="url(#pnDoorR)"/>
+<g transform="translate(-76 0)"><rect x="138" y="44" width="284" height="526" rx="4" fill="#8f6236"/><rect x="154" y="60" width="252" height="510" fill="#5e3b1c"/><rect x="162" y="68" width="236" height="498" rx="3" fill="#a06a38"/><rect x="190" y="96" width="180" height="188" rx="4" fill="#6b4320"/><rect x="200" y="106" width="160" height="168" fill="url(#pnDoorG)"/>
+<path d="M226 274v-26h34v26M232 248l5-34h22l5 34z" fill="#c98d3e" opacity=".55"/><path d="M318 274c-3-30-14-40-26-40 2 16 12 24 24 28 0-24 4-40 18-48 8 14 0 38-12 50 12-14 22-18 32-14-4 14-16 20-32 24z" fill="#7d8a3e" opacity=".55"/><path d="M280 106v168M200 190h160" stroke="#6b4320" stroke-width="7"/>
+<rect x="190" y="356" width="84" height="182" rx="4" fill="#8a5a2e"/><rect x="199" y="365" width="66" height="164" rx="2" fill="#94622f"/><rect x="286" y="356" width="84" height="182" rx="4" fill="#8a5a2e"/><rect x="295" y="365" width="66" height="164" rx="2" fill="#94622f"/>
+<rect x="374" y="296" width="18" height="50" rx="5" fill="#b98a35"/><circle cx="383" cy="316" r="11" fill="#f0c052"/><circle cx="380" cy="313" r="4" fill="#ffe9ac"/><rect x="196" y="566" width="168" height="10" fill="#c98d3e"/></g>
+<rect x="381" y="148" width="152" height="186" rx="8" fill="#2a1a0b" opacity=".45"/><rect x="376" y="142" width="152" height="186" rx="8" fill="#c08f3c"/><rect x="382" y="148" width="140" height="174" rx="5" fill="#1f140a"/><g fill="#d8b26a"><circle cx="391" cy="157" r="3"/><circle cx="513" cy="157" r="3"/><circle cx="391" cy="313" r="3"/><circle cx="513" cy="313" r="3"/></g>
+<g text-anchor="middle" fill="#f0b429" font-family="'Playfair Display',serif" font-size="32"><text x="452" y="194">Penny's</text><text x="452" y="228">Office</text></g><g text-anchor="middle" fill="#f5ecd8" font-family="'DM Sans',sans-serif" font-size="16" font-weight="600"><text x="452" y="259">Recommended</text><text x="452" y="280">reading</text></g><text x="452" y="306" text-anchor="middle" font-family="'Playfair Display',serif" font-style="italic" font-size="18" fill="#d8b26a">Est. 2026</text></svg>`;
+
+// ── Laying out each scene ─────────────────────────────────────
+// Penny's screens are written as: her words, then whatever goes with them, then the replies.
+// This sorts each new screen into two columns (one on phones) and dresses the replies.
+const PENNY_WAY_HINTS = { trust: 'She picks one for you, no questions', catalog: 'Open a drawer and let fate decide', quiz: 'Take her quiz first', browse: 'Wander the shelves yourself' };
+function _pnDressReplies(box) {
+  box.className = 'pn-replies';
+  box.removeAttribute('style');
+  box.querySelectorAll('div,.penny-door-prompt').forEach(d => { if (d.tagName === 'DIV') d.className = 'pn-replies'; d.removeAttribute('style'); });
+  const btns = [...box.querySelectorAll('.penny-action-btn')];
+  btns.forEach(b => {
+    if (!b.dataset.ptellGo) b.removeAttribute('style');
+    const act = b.getAttribute('onclick') || '';
+    // Straight quotes around what you say → curly ones
+    const txt = [...b.childNodes].filter(n => !(n.classList && n.classList.contains('penny-btn-sub')));
+    const a = txt[0], z = txt[txt.length - 1];
+    if (a && a.nodeType === 3) a.data = a.data.replace(/^\s*"/, '“');
+    if (z && z.nodeType === 3) z.data = z.data.replace(/"\s*$/, '”');
+    const way = (act.match(/^pennySelectOption\('(\w+)'/) || [])[1];
+    if (way && PENNY_WAY_HINTS[way] && !b.querySelector('.penny-btn-sub')) b.insertAdjacentHTML('beforeend', `<span class="penny-btn-sub">${PENNY_WAY_HINTS[way]}</span>`);
+    if (/^pennyBackOut\(/.test(act) && btns.length > 2) b.classList.add('pn-link');
+  });
+  const shown = btns.filter(b => !b.hidden);
+  if (shown.length === 1 || /^(pennyAccept|pennyOwnBookYes)\(/.test((shown[0] && shown[0].getAttribute('onclick')) || '')) shown[0] && shown[0].classList.add('pn-main');
+}
+function _pnArrange(area) {
+  if (!area || !area.children.length) return;
+  const page = area.closest('.penny-page'), kids = [...area.children];
+  if (area.querySelector('.penny-door-scene')) { if (page) page.dataset.pn = 'door'; return; }
+  if (kids[0].classList.contains('pn-wrap') || !area.querySelector('.penny-storybook')) return;
+  const focusWas = area.contains(document.activeElement) ? document.activeElement : null;
+  const wrap = document.createElement('div'); wrap.className = 'pn-wrap';
+  const cols = document.createElement('div'); cols.className = 'pn-cols';
+  const left = document.createElement('div'), right = document.createElement('div'), late = [];
+  left.className = right.className = 'pn-col';
+  const shelf = kids.find(k => k.classList.contains('pshelf')), laptop = kids.find(k => k.classList.contains('ptell-laptop'));
+  let head = null;
+  kids.forEach(k => {
+    const c = k.classList;
+    if (k === shelf) return;
+    if (c.contains('penny-storybook') || c.contains('penny-rec-card') || c.contains('bm-story')) left.appendChild(k);
+    else if (c.contains('penny-lcard')) late.push(k);
+    else if (c.contains('penny-catalog-zones')) { right.insertAdjacentHTML('beforeend', '<p class="penny-door-prompt">Pick a drawer</p>'); right.appendChild(k); }
+    else if (c.contains('penny-closer') || c.contains('pc-earned') || k === laptop) right.appendChild(k);
+    else {
+      _pnDressReplies(k);
+      if (shelf) {
+        head = document.createElement('div'); head.className = 'pn-shelfhead';
+        head.innerHTML = '<h2 class="pn-h">The shelves</h2>';
+        const b = k.querySelector('.penny-action-btn');
+        if (b) { b.className = 'penny-action-btn pn-back'; b.textContent = "← Back to Penny's desk"; head.appendChild(b); }
+      } else (laptop ? left : right).appendChild(k);
+      if (laptop && left.querySelector('.ptell-form')) { const b = k.querySelector('.penny-action-btn'); if (b) b.classList.add('pn-main'); }
+    }
+  });
+  late.forEach(k => right.appendChild(k));
+  if (right.children.length) cols.classList.add('two');
+  if (head) cols.appendChild(head);
+  cols.append(left, right);
+  if (shelf) cols.appendChild(shelf);
+  const typing = area.contains(document.activeElement) ? document.activeElement : focusWas;
+  wrap.appendChild(cols);
+  area.replaceChildren(wrap);
+  if (typing && typing.isConnected) { try { typing.focus({ preventScroll: true }); } catch (e) {} }
+  if (page) page.dataset.pn = shelf ? 'shelves' : 'room';
+  // Coming from a long screen, start the new one at the top of what she's saying
+  const top = (shelf ? wrap : left).getBoundingClientRect().top;
+  if (area._pnSeen && top < 0) window.scrollBy({ top: top - 12, behavior: 'instant' });
+  area._pnSeen = true;
+}
+function _pnWatch(area) {
+  if (area._pnWatch) return;
+  area._pnWatch = new MutationObserver(() => _pnArrange(area));
+  area._pnWatch.observe(area, { childList: true });
+}
+
 let _pennyRendering = false;
 let _pennyCountedThisSession = false; // prevents visit count incrementing more than once per session
 let _pennyMetKey = null; // member key Penny has already greeted this session, so she never re-introduces herself
@@ -13663,6 +13544,8 @@ async function renderPennyTab() {
   if (!area) return;
   if (_pennyRendering) return;
   _pennyRendering = true;
+  _pennyPaintRoom();
+  _pnWatch(area);
   await renderPennyTabInto(area);
   _pennyRendering = false;
 }
@@ -13749,7 +13632,7 @@ function _pennyCardHtml(card, askingTitle, memberName) {
 async function renderPennyTabInto(area) {
 
   area.className = 'penny-loading';
-  area.innerHTML = '<p style="font-family:\'Playfair Display\',serif;font-style:italic;color:rgba(240,180,41,.5);font-size:14px;text-align:center;padding:2rem 1.5rem;">…</p>';
+  area.innerHTML = '<p>…</p>';
 
   // Auto-load identity from cookie if profile tab hasn't been opened this session
   if (!_profileIdentity || !_profileIdentity.key) {
@@ -13830,14 +13713,12 @@ function _pennyShowDoor(area) {
   area.className = '';
   area.innerHTML = `
     <div class="penny-door-scene">
-      <p class="penny-door-prompt">You find a door. There's a small sign on it.</p>
-      <div class="penny-door-sign">
-        <span class="penny-door-sign-title">Penny's Office</span>
-        <span class="penny-door-sign-sub">Recommended Reading</span>
-        <span class="penny-door-sign-est">Est. 2026</span>
+      <div class="pn-door-pic">${PENNY_DOOR_SVG}</div>
+      <div class="pn-door-say">
+        <h2>You find a door. There's a small sign beside it.</h2>
+        <p class="penny-door-prompt">What do you do?</p>
+        <button class="penny-action-btn pn-main" onclick="pennyAdvance('entering','${aid}')">Open the door and walk in</button>
       </div>
-      <p class="penny-door-prompt"><em>What do you do?</em></p>
-      <button class="penny-action-btn" onclick="pennyAdvance('entering','${aid}')">Let's explore! — open the door and walk in</button>
     </div>
   `;
 }
@@ -14445,10 +14326,11 @@ function _pennyRecordUI(playing) {
   const cap = document.getElementById('penny-record-caption');
   const lbl = document.getElementById('penny-record-label');
   if (lbl) lbl.textContent = playing ? 'Lift the needle' : 'Put on a record';
-  if (btn) { btn.classList.toggle('is-playing', playing); if (playing) btn.classList.add('has-played'); }
+  if (btn) btn.classList.toggle('is-playing', playing);
+  document.getElementById('penny-record')?.classList.toggle('playing', playing);
   document.querySelectorAll('[data-penny-music-aside]').forEach(b => { b.hidden = !playing; });
   document.querySelectorAll('[data-penny-music]').forEach(b => {
-    b.textContent = playing ? '"What\'s that music?"' : '"Could you put on a record?"';
+    b.textContent = playing ? '“What\'s that music?”' : '“Could you put on a record?”';
   });
   if (box) box.hidden = !playing;
   if (cap) cap.hidden = !playing;
@@ -14735,7 +14617,7 @@ function _postcardDropScene(stage) {
       <p class="penny-speech">No address. It was never sent.</p>
       <p class="penny-speech">S. R. Ranganathan.</p>
       <span class="penny-action">She looks over at the crate, at the letters painted on its side.</span>
-      <p class="penny-speech">S.R.R. These were his records.</p>`) + btn('"Who was he?"', "postcardScene('keep')"));
+      <p class="penny-speech">S.R.R. These were his records.</p>`) + btn('“Who was he?”', "postcardScene('keep')"));
   } else if (stage === 'keep') {
     _pcSetBody(book(`
       <p class="penny-speech">I have no idea. I paint; I'm not a historian. But I'm going to find out. The card catalog and the old crate came in the same lot. Kaitlin bought them together at an auction. I never thought they might be connected somehow.</p>
@@ -17119,8 +17001,6 @@ function _pennyBranchBrowse(area) {
     }
   });
   _pshelfRender(area);
-  const scene = area.querySelector('.penny-storybook');
-  if (scene && scene.scrollIntoView) scene.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function _pshelfOrigin(b) {
@@ -17622,6 +17502,13 @@ window.pennyNoteFor = pennyNoteFor;
 
 // Render the recommendation card + accept/decline buttons
 // ── Own-book dialog ───────────────────────────────────
+// The cover isn't kept on Penny's own copy of a book, so look it up in the vote it came from
+function _pnRecCover(book) {
+  const k = normTitleKey(book.title);
+  let url = book.coverUrl || '';
+  if (!url) getArchives().some(a => (a.books || []).some(b => b.coverUrl && normTitleKey(b.title) === k && (url = b.coverUrl)));
+  return url ? `<img class="penny-rec-cover" src="${esc(url)}" alt="" onerror="this.remove()">` : '';
+}
 function _pennyOwnBookDialog(area, book, pool, fromBranch) {
   const aid = area.id;
   area._pennyOwnBook = book;
@@ -17634,11 +17521,11 @@ function _pennyOwnBookDialog(area, book, pool, fromBranch) {
         <p class="penny-speech">Huh. <em>${esc(book.title)}</em> — that's one of yours, isn't it? You suggested it. What do you think — want to give it a go now?</p>
       </div>
     </div>
-    <div class="penny-rec-card">
+    <div class="penny-rec-card">${_pnRecCover(book)}<div>
       <div class="penny-rec-card-title">${esc(book.title)}</div>
       ${book.author ? `<div class="penny-rec-card-author">${esc(book.author)}</div>` : ''}
       <div class="penny-rec-card-meta">Suggested by you${book.month ? ' · ' + esc(String(book.month).replace(/\s*[-–—].*$/, '').trim()) : ''}</div>
-    </div>
+    </div></div>
     <div style="display:flex;flex-direction:column;align-items:center;gap:.5rem;max-width:520px;width:calc(100% - 3rem);margin:0 1.5rem 1.5rem;position:relative;z-index:2;">
       <button class="penny-action-btn" onclick="pennyOwnBookYes('${aid}')">"Yes — let's do it."</button>
       <button class="penny-action-btn" onclick="pennyOwnBookNo('${aid}')">"No, not right now."</button>
@@ -17722,15 +17609,15 @@ function _pennyShowRecommendation(area, book, fromBranch) {
         <span class="penny-action" style="margin-top:.4rem;">She slides the recommendation card across the desk.</span>
       </div>
     </div>
-    <div class="penny-rec-card">
+    <div class="penny-rec-card">${_pnRecCover(book)}<div>
       <div class="penny-rec-card-title">${esc(book.title)}</div>
       ${book.author ? `<div class="penny-rec-card-author">${esc(book.author)}</div>` : ''}
       <div class="penny-rec-card-meta">
         ${suggesterName ? `Suggested by ${esc(suggesterName)}` : ''}${suggesterName && book.month ? ' · ' : ''}${book.month ? esc(book.month.replace(/\s*[-–—].*$/, '').trim()) : ''}
       </div>
-      <div class="penny-rec-card-quote">"${quote}"</div>
+      <div class="penny-rec-card-quote">“${quote}”</div>
       <div class="penny-rec-card-sig">— Penny</div>
-    </div>
+    </div></div>
     <div style="display:flex;flex-direction:column;align-items:center;gap:.5rem;max-width:520px;width:calc(100% - 3rem);margin:0 1.5rem 2rem;position:relative;z-index:2;">
       <p class="penny-door-prompt" style="margin-bottom:.25rem;"><em>What do you say?</em></p>
       <button class="penny-action-btn" onclick="pennyAccept('${aid}')">"Thank you, Penny. I'll give it a read."</button>
@@ -17975,15 +17862,15 @@ function _pennyBranchCatalog(area) {
     </div>
     <div class="penny-catalog-zones">
       <div class="penny-catalog-zone-row penny-catalog-zone-top">
-        <button class="penny-catalog-drawer" onclick="pennyCatalogPick('top','${aid}')">Top</button>
+        <button class="penny-catalog-drawer" onclick="pennyCatalogPick('top','${aid}')"><span>Top</span></button>
       </div>
       <div class="penny-catalog-zone-row penny-catalog-zone-middle">
-        <button class="penny-catalog-drawer" onclick="pennyCatalogPick('left','${aid}')">Far Left</button>
-        <button class="penny-catalog-drawer" onclick="pennyCatalogPick('center','${aid}')">Center</button>
-        <button class="penny-catalog-drawer" onclick="pennyCatalogPick('right','${aid}')">Far Right</button>
+        <button class="penny-catalog-drawer" onclick="pennyCatalogPick('left','${aid}')"><span>Far left</span></button>
+        <button class="penny-catalog-drawer" onclick="pennyCatalogPick('center','${aid}')"><span>Center</span></button>
+        <button class="penny-catalog-drawer" onclick="pennyCatalogPick('right','${aid}')"><span>Far right</span></button>
       </div>
       <div class="penny-catalog-zone-row penny-catalog-zone-bottom">
-        <button class="penny-catalog-drawer" onclick="pennyCatalogPick('bottom','${aid}')">Bottom</button>
+        <button class="penny-catalog-drawer" onclick="pennyCatalogPick('bottom','${aid}')"><span>Bottom</span></button>
       </div>
     </div>
     <p class="penny-closer">The catalog has never steered me wrong.</p>
@@ -21433,6 +21320,7 @@ function syncNavActive(id) {
   if (more) more.classList.toggle('has-active', !!document.querySelector(`#nav-more-menu button[data-tab="${id}"]`));
   document.body.classList.toggle('on-home', id === 'home');
   document.body.classList.toggle('on-profile', id === 'profile');
+  document.body.classList.toggle('on-penny', id === 'penny');
   document.querySelectorAll('.mh-penny').forEach(b => b.classList.toggle('is-on', id === 'penny'));
   closeMoreMenu();
   closeNavSheet();
