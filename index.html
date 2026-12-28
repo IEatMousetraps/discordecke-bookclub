@@ -1719,7 +1719,7 @@ button.pf-bdg{cursor:pointer;}
 <!-- ══════════════ SUGGEST ══════════════ -->
 <div id="tab-suggest" class="section">
   <div class="sec-head"><h2>Suggest a Book</h2><p>Submit a title for the club to consider this month.</p></div>
-  <div id="suggest-closed-banner" style="display:none;"><div class="pending-box"><div class="icon">📚</div><h3>Suggestions Closed</h3><p>The admin has closed suggestions for this month.<br>Check back next month!</p></div></div>
+  <div id="suggest-closed-banner" style="display:none;"><div class="pending-box"><div class="icon">📚</div><h3>Suggestions Closed</h3><p>Suggestions usually open around the 19th of each month.<br>Check back then!</p></div></div>
   <div id="suggest-form-content">
     <div class="card">
       <div class="grid2">
@@ -1790,7 +1790,7 @@ button.pf-bdg{cursor:pointer;}
 <div id="tab-vote" class="section">
   <div class="sec-head"><h2>Cast Your Vote</h2><p>Put the books in the order you'd like to read them. #1 is your top choice.</p></div>
   <p style="font-size:.8rem;color:var(--soft);margin-bottom:1.25rem;">📊 Want to see how past votes played out? <a href="#" style="color:var(--gold);text-decoration:none;font-weight:600;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'" onclick="event.preventDefault();const ab=document.querySelector('nav button[data-tab=analysis]');goTab('analysis',ab);setTimeout(()=>{const sb=document.querySelector('#tab-analysis .sub-tab:nth-child(3)');goSubTab('rank-dist',sb);},80);">Visit the Voting Results Breakdown →</a></p>
-  <div id="vote-closed-banner" style="display:none;"><div class="msg msg-err" style="margin-bottom:1rem;">Voting is currently closed.</div></div>
+  <div id="vote-closed-banner" style="display:none;"><div class="pending-box"><div class="icon">🗳️</div><h3>Voting Closed</h3><p>Voting usually opens around the 22nd of each month.<br>Check back then!</p></div></div>
   <div id="cover-mode-banner" style="display:none;margin-bottom:1rem;"></div>
   <div id="vote-content">
     <div class="card" style="padding:1.25rem;" id="vote-identity-card">
@@ -1833,7 +1833,7 @@ button.pf-bdg{cursor:pointer;}
 
 <!-- ══════════════ REVIEW ══════════════ -->
 <div id="tab-review" class="section">
-  <div class="sec-head"><h2>Review a Book</h2><p>Share your thoughts on this month's selected book.</p></div>
+  <div class="sec-head"><h2>Review a Book</h2><p>Share your thoughts on any book the club has read.</p></div>
   <p style="font-size:.8rem;color:var(--soft);margin-bottom:1.25rem;">📖 Want to read what members thought of past books? <a href="#" style="color:var(--gold);text-decoration:none;font-weight:600;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'" onclick="event.preventDefault();const rb=document.querySelector('nav button[data-tab=rankings]');goTab('rankings',rb);">Visit Book Rankings & Reviews →</a></p>
   <div id="review-closed-banner" style="display:none;">
     <div class="pending-box"><div class="icon">📖</div><h3>Reviews Closed</h3><p>The admin has closed reviews for now.<br>Check back soon!</p></div>
@@ -4785,9 +4785,18 @@ function renderReview() {
     opt.value = '' ; opt.textContent = 'No archived months yet'; opt.disabled = true;
     sel.appendChild(opt);
   }
+  // Start on this month's book, once per visit, unless this member already reviewed it
+  if (!_rvPreselected && currentLabel && homeDataReady()) {
+    _rvPreselected = true;
+    if (!sel.value && !homeWinners(curA).some(b => getMyReviewedKeys().has(currentLabel + '::' + ((curA.dualWinners || []).length ? String(b.id) : '')))) {
+      sel.value = currentLabel;
+      updateBookSelector();
+    }
+  }
   updateReviewMonthMarks();
   updateReviewForm();
 }
+let _rvPreselected = false;
 
 function updateBookSelector() {
   const monthVal = document.getElementById('rv-month').value;
@@ -6153,7 +6162,7 @@ function renderRankings() {
   const yearEntries = Object.entries(reviews).filter(([month]) => yearMonths.has(month)).flatMap(([,entries]) => entries||[]);
 
   if (!yearEntries.length) {
-    area.innerHTML = `<div class="empty"><div class="icon">🏆</div><p>No reviews ${isBonus ? 'for Bonus Books' : isAll ? '' : 'for ' + esc(String(selYear))} yet. Rankings will appear here once members have submitted reviews via the Rank A Book page.</p></div>`;
+    area.innerHTML = `<div class="empty"><div class="icon">🏆</div><p>No reviews ${isBonus ? 'for Bonus Books' : isAll ? '' : 'for ' + esc(String(selYear))} yet. Rankings will appear here once members have submitted reviews on the Review page.</p></div>`;
     return;
   }
 
@@ -21733,7 +21742,9 @@ function homePickCard(id, me, s) {
   const wrap = (lbl, inner) => `<div class="hm-card o-pick"><div class="hm-lbl">${esc(lbl)}</div>${inner}</div>`;
   const note = String(s.nextBookNote || '').trim();
   if (note) return wrap(bookLbl, `<div class="hm-note">${esc(note)}</div>`);
-  if (s.resultsVisible) {
+  // Only while this vote's ballot is still loaded. Once the month is archived, the Results page
+  // shows that month (it's "Up next" above), so there are no results yet for the one after it.
+  if (s.resultsVisible && getBooks().length && Object.keys(getVotes()).length) {
     return wrap(bookLbl, `<div class="hm-soft"><b>The results are in!</b> See which book the club picked.</div>
       <button type="button" class="hm-act" style="margin:.8rem 0 0;" onclick="homeGo('results')">See the results</button>`);
   }
