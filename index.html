@@ -1039,6 +1039,13 @@ button.hm-small-book:hover .go,.hm-aboutbtn:hover .lbl{text-decoration:underline
 .wn-up{display:flex;gap:.75rem;padding:.5rem 0;font-size:.9rem;line-height:1.45;}
 .wn-up .dt{font-size:.75rem;font-weight:700;color:#7a5a00;width:56px;flex:none;padding-top:.15rem;}
 .wn-sm{background:none;border:1px solid var(--border);font:600 .75rem 'DM Sans',sans-serif;padding:.45rem .7rem;border-radius:7px;color:var(--ink);cursor:pointer;margin-left:auto;white-space:nowrap;}
+/* "The site's been updated" */
+.dbc-update{position:fixed;left:50%;transform:translateX(-50%);bottom:1.5rem;z-index:209;width:max-content;max-width:calc(100vw - 24px);background:#111;color:#fff;border:1px solid var(--gold);border-radius:12px;padding:.7rem .7rem .7rem 1rem;display:flex;gap:.8rem;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.35);font:500 .95rem/1.4 'DM Sans',sans-serif;}
+.dbc-update button{flex:none;min-height:44px;border-radius:999px;border:none;font:700 .92rem 'DM Sans',sans-serif;cursor:pointer;}
+.dbc-update .go{background:var(--gold);color:#111;padding:.5rem 1.1rem;}
+.dbc-update .x{background:none;color:#fff;width:44px;margin-left:-.5rem;font-size:1.1rem;}
+.dbc-update button:focus-visible{outline:3px solid #fff;outline-offset:2px;}
+@media (max-width:700px){.dbc-update{bottom:calc(5.6rem + env(safe-area-inset-bottom));}}
 @media (max-width:700px){.dbc-toast{bottom:calc(7rem + env(safe-area-inset-bottom));}}
 
 /* Tour */
@@ -1468,6 +1475,7 @@ button.pf-bdg{cursor:pointer;}
     <button type="button" class="ns-item" id="sheet-quarterly" onclick="sheetGo('quarterly')" style="display:none;">Quarterly Activity</button>
     <button type="button" class="ns-item" onclick="closeNavSheet();startTour()">How the club works</button>
     <button type="button" class="ns-item" onclick="closeNavSheet();openWhatsNew()">What's new</button>
+    <button type="button" class="ns-item" onclick="siteRefresh(this)">Refresh the site</button>
     <button type="button" class="ns-item muted" onclick="sheetGo('admin')">Admin</button>
   </div>
 </div>
@@ -2971,6 +2979,66 @@ function _navOnPop(e) {
   requestAnimationFrame(() => window.scrollTo({ top: y, behavior: 'instant' }));
 }
 window.addEventListener('popstate', _navOnPop);
+
+// ── Keeping up to date ─────────────────────────────────
+// Phones reopen a home-screen icon exactly as it was left, and there's no reload button there. So the
+// site compares its own date with the copy on the server: when it opens, when someone comes back to it,
+// and every 10 minutes. Just opened (or back after a while) and nothing touched yet: it refreshes itself.
+// Otherwise a small bar offers it. It never refreshes over typing, a vote, a Penny chat or Admin.
+const UPD_KEY = 'dbc_update_tried', UPD_AWAY_MS = 10 * 60000;
+let _updFresh = true, _updTyped = false, _updLast = 0, _updHiddenAt = 0, _updSkip = 0;
+const _updMine = Date.parse(document.lastModified) || 0;   // read once, before a trip can change the time zone
+const _updUrl = () => location.pathname + location.search;
+document.addEventListener('input', e => { _updFresh = false; if (e.isTrusted) _updTyped = true; }, true);
+['pointerdown', 'keydown', 'wheel', 'touchmove'].forEach(t => document.addEventListener(t, () => { _updFresh = false; }, { capture: true, passive: true }));
+async function _updCheck() {
+  if (document.hidden || !navigator.onLine || Date.now() - _updLast < 30000) return;
+  _updLast = Date.now();
+  let live = 0;
+  try {
+    const r = await fetch(_updUrl(), { method: 'HEAD', cache: 'no-store' });
+    if (r.ok) live = Date.parse(r.headers.get('last-modified') || '') || 0;
+  } catch (e) { return; }
+  const gap = live - _updMine;
+  if (!live || !_updMine || gap < 2000 || live === _updSkip) return;
+  if (gap % 900000 === 0 && gap <= 26 * 3600000) return;   // an exact time-zone difference, not an update
+  // Already refreshed for this version a moment ago and still got the old copy: wait, don't loop
+  let tried = null, canNote = false;
+  try { tried = JSON.parse(sessionStorage.getItem(UPD_KEY) || 'null'); canNote = true; } catch (e) {}
+  if (tried && tried.v === live && Date.now() - tried.t < UPD_AWAY_MS) return;
+  const busy = _updTyped || ['vote', 'penny', 'admin'].includes(_navActiveTab())
+    || document.querySelector('.dbc-modal, #mirror-matches-modal, #pc-modal, .nav-sheet.open') || (typeof _tour !== 'undefined' && _tour);
+  if (_updFresh && !busy && canNote) _updReload(live); else _updBar(live);
+}
+async function _updReload(live) {
+  try { sessionStorage.setItem(UPD_KEY, JSON.stringify({ v: live || 0, t: Date.now() })); } catch (e) {}
+  try { await fetch(_updUrl(), { cache: 'reload' }); } catch (e) {}   // replaces the phone's saved copy
+  location.reload();
+}
+function _updBar(live) {
+  if (document.querySelector('.dbc-update')) return;
+  const el = document.createElement('div');
+  el.className = 'dbc-update'; el.setAttribute('role', 'status');
+  el.innerHTML = `<span>${_updTyped ? 'The site has been updated. Finish what you’re writing first, then refresh.' : 'The site has been updated.'}</span><button type="button" class="go">Refresh</button><button type="button" class="x" aria-label="Not now">✕</button>`;
+  el.querySelector('.go').addEventListener('click', e => { e.currentTarget.textContent = 'Refreshing…'; e.currentTarget.disabled = true; _updReload(live); });
+  el.querySelector('.x').addEventListener('click', () => { _updSkip = live; el.remove(); });
+  document.body.appendChild(el);
+}
+// Phone menu → Refresh the site
+window.siteRefresh = function(btn) {
+  if (!navigator.onLine) { btn.textContent = 'You’re offline. Try again in a bit.'; return; }
+  btn.textContent = 'Refreshing…'; btn.disabled = true;
+  _updReload(0);
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { _updHiddenAt = Date.now(); return; }
+  if (_updHiddenAt && Date.now() - _updHiddenAt >= UPD_AWAY_MS) _updFresh = true;
+  _updCheck();
+});
+window.addEventListener('pageshow', e => { if (e.persisted) _updCheck(); });
+window.addEventListener('online', _updCheck);
+setInterval(_updCheck, UPD_AWAY_MS);
+setTimeout(_updCheck, 1500);
 // Let the browser handle scroll itself on a reload
 window.addEventListener('pagehide', () => { try { history.scrollRestoration = 'auto'; } catch (e) {} });
 
