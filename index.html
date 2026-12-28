@@ -1610,6 +1610,22 @@ button.pf-bdg{cursor:pointer;}
   .hm-stats{max-width:none;}
 }
 @media (prefers-reduced-motion: reduce){.tour-spot{transition:none;}}
+.sv-cover{width:200px;height:300px;border-radius:6px;overflow:hidden;flex-shrink:0;background:var(--cream);box-sizing:border-box;}
+.sv-body{flex:1;min-width:0;display:flex;align-items:center;gap:1rem;padding:.5rem 0;}
+.sort-item .book-info{min-width:0;overflow-wrap:anywhere;}
+.sort-item .move-btns .move-btn{min-width:44px;min-height:44px;font-size:.95rem;}
+.move-btn .tx{display:none;}
+@media (max-width:700px){
+  .sort-item{flex-wrap:wrap;align-items:flex-start;gap:.75rem;padding:.8rem;}
+  .sort-item .rank-badge{flex:none;}
+  .sort-item > .book-info{flex:1 1 0 !important;}
+  .sv-cover{width:84px;height:126px;}
+  .sv-covermode .sv-cover{width:120px;height:180px;}
+  .sv-body{flex:1 1 0;align-items:flex-start;gap:.75rem;padding:0;}
+  .sort-item .move-btns{flex:1 0 100%;display:flex;flex-direction:row;gap:.6rem;}
+  .sort-item .move-btns .move-btn{flex:1;width:auto;font-size:.85rem;font-family:'DM Sans',sans-serif;font-weight:600;}
+  .move-btn .tx{display:inline;}
+}
 </style>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
@@ -1772,7 +1788,7 @@ button.pf-bdg{cursor:pointer;}
 
 <!-- ══════════════ VOTE ══════════════ -->
 <div id="tab-vote" class="section">
-  <div class="sec-head"><h2>Cast Your Vote</h2><p>Drag books to rank them. #1 is your top choice.</p></div>
+  <div class="sec-head"><h2>Cast Your Vote</h2><p>Put the books in the order you'd like to read them. #1 is your top choice.</p></div>
   <p style="font-size:.8rem;color:var(--soft);margin-bottom:1.25rem;">📊 Want to see how past votes played out? <a href="#" style="color:var(--gold);text-decoration:none;font-weight:600;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'" onclick="event.preventDefault();const ab=document.querySelector('nav button[data-tab=analysis]');goTab('analysis',ab);setTimeout(()=>{const sb=document.querySelector('#tab-analysis .sub-tab:nth-child(3)');goSubTab('rank-dist',sb);},80);">Visit the Voting Results Breakdown →</a></p>
   <div id="vote-closed-banner" style="display:none;"><div class="msg msg-err" style="margin-bottom:1rem;">Voting is currently closed.</div></div>
   <div id="cover-mode-banner" style="display:none;margin-bottom:1rem;"></div>
@@ -1788,6 +1804,7 @@ button.pf-bdg{cursor:pointer;}
     </div>
     <div id="already-voted-banner" style="display:none;"></div>
     <div class="drag-hint">↑ ↓ Use the arrow buttons to rank your books — #1 is your top choice</div>
+    <div id="vote-list-note" role="status" style="display:none;font-size:.85rem;color:#7a5f1a;background:#fffbef;border:1px solid #f0d58c;border-radius:6px;padding:.6rem .9rem;margin-bottom:.75rem;"></div>
     <div id="sortable-list"></div>
     <div id="vote-msg"></div>
     <label class="receipt-check"><input type="checkbox" id="v-receipt"> Download a copy of my submission (PDF)</label>
@@ -3830,31 +3847,63 @@ function suggesterReasonsHtml(suggesters, opts) {
   ).join('');
 }
 
+// The order a member has put the ballot in, as book ids. Set once they move a book, and kept
+// for this browser tab so a reload (or a phone closing the tab in the background) doesn't lose it.
+const VOTE_ORDER_KEY = 'dbc_vote_order';
+let _voteOrder = null;
+let _voteListSig = '';
+try { const o = JSON.parse(sessionStorage.getItem(VOTE_ORDER_KEY) || 'null'); if (Array.isArray(o)) _voteOrder = o.map(String); } catch (e) {}
+function _setVoteOrder(ids) {
+  _voteOrder = ids;
+  try { if (ids) sessionStorage.setItem(VOTE_ORDER_KEY, JSON.stringify(ids)); else sessionStorage.removeItem(VOTE_ORDER_KEY); } catch (e) {}
+}
+// The ballot in the member's own order. Books added since then go at the end.
+function _applyVoteOrder(books) {
+  const has = _voteOrder && books.some(b => _voteOrder.includes(String(b.id)));
+  if (!has) return { books, added: 0 }; // nothing moved yet, or the saved order is from another month
+  const at = b => { const i = _voteOrder.indexOf(String(b.id)); return i < 0 ? Infinity : i; };
+  const kept = books.filter(b => at(b) < Infinity).sort((x, y) => at(x) - at(y));
+  const fresh = books.filter(b => at(b) === Infinity);
+  return { books: kept.concat(fresh), added: fresh.length };
+}
+
 function buildSortable(books) {
   var c = document.getElementById('sortable-list');
   var cv = (getSettings().coverVoting) || {};
+  // This runs on every live update (someone else voting, for example). If the ballot itself
+  // hasn't changed, leave the list alone so nobody loses their ranking part-way through.
+  var sig = JSON.stringify([books, cv]);
+  if (sig === _voteListSig && c.querySelector('.sort-item')) return;
+  _voteListSig = sig;
+  var ordered = _applyVoteOrder(books);
+  books = ordered.books;
+  var note = document.getElementById('vote-list-note');
+  if (note) {
+    note.style.display = ordered.added ? '' : 'none';
+    note.textContent = ordered.added ? (ordered.added === 1 ? 'A book was added to the ballot. It\'s at the bottom of your list, and the rest of your order is unchanged.' : ordered.added + ' books were added to the ballot. They\'re at the bottom of your list, and the rest of your order is unchanged.') : '';
+  }
   var coverMode = cv.enabled;
   var paletteOnly = coverMode && cv.obfuscation === 'palette-only';
   c.innerHTML = '';
   books.map(normBook).forEach(function(b, i) {
     var d = document.createElement('div');
-    d.className = 'sort-item'; d.dataset.id = b.id;
+    d.className = 'sort-item' + (coverMode ? ' sv-covermode' : ''); d.dataset.id = b.id;
     var coverHtml = '';
     if (!paletteOnly) {
       if (b.coverUrl) {
         if (coverMode && cv.obfuscation === 'pixelate') {
-          coverHtml = '<div style="width:200px;height:300px;border-radius:6px;overflow:hidden;flex-shrink:0;background:var(--cream);">' +
-            '<img src="' + esc(b.coverUrl) + '" alt="Book cover" data-coverimg="1" data-pixelate="1" style="width:200px;height:300px;object-fit:cover;border-radius:6px;">' +
+          coverHtml = '<div class="sv-cover">' +
+            '<img src="' + esc(b.coverUrl) + '" alt="Book cover" data-coverimg="1" data-pixelate="1" style="width:100%;height:100%;object-fit:cover;border-radius:6px;">' +
             '</div>';
         } else {
           var imgStyle = 'width:100%;height:100%;object-fit:cover;border-radius:6px;display:block;';
           if (coverMode && cv.obfuscation === 'blur') imgStyle += 'filter:blur(14px);transform:scale(1.08);';
-          coverHtml = '<div style="width:200px;height:300px;border-radius:6px;overflow:hidden;flex-shrink:0;background:var(--cream);">' +
+          coverHtml = '<div class="sv-cover">' +
             '<img src="' + esc(b.coverUrl) + '" alt="Book cover" data-coverimg="1" style="' + imgStyle + '">' +
             '</div>';
         }
       } else if (coverMode) {
-        coverHtml = '<div style="width:200px;height:300px;border-radius:6px;border:2px dashed var(--border);background:var(--cream);display:flex;align-items:center;justify-content:center;font-size:3rem;flex-shrink:0;">&#128214;</div>';
+        coverHtml = '<div class="sv-cover" style="border:2px dashed var(--border);display:flex;align-items:center;justify-content:center;font-size:3rem;">&#128214;</div>';
       }
     }
     var paletteSwatches = '';
@@ -3880,17 +3929,17 @@ function buildSortable(books) {
       var metaHtml = (b.genre ? genrePillsHtml(b.genre) : '') + bookFactsHtml(b) + pageCountHtml + paletteSwatches + coverReasonsHtml;
       d.innerHTML =
         '<div class="rank-badge">' + (i+1) + '</div>' +
-        '<div style="flex:1;display:flex;align-items:center;gap:1rem;padding:.5rem 0;">' +
+        '<div class="sv-body">' +
           coverHtml +
           (metaHtml ? '<div class="book-info" style="flex:1;">' + metaHtml + '</div>' : '') +
         '</div>' +
         '<div class="move-btns">' +
-          '<button class="move-btn" onclick="moveItem(this,-1)" title="Move up">&#x25b2;</button>' +
-          '<button class="move-btn" onclick="moveItem(this,1)" title="Move down">&#x25bc;</button>' +
+          '<button type="button" class="move-btn" onclick="moveItem(this,-1)" aria-label="Move up" title="Move up">&#x25b2;<span class="tx" aria-hidden="true"> Move up</span></button>' +
+          '<button type="button" class="move-btn" onclick="moveItem(this,1)" aria-label="Move down" title="Move down">&#x25bc;<span class="tx" aria-hidden="true"> Move down</span></button>' +
         '</div>';
     } else {
       var thumbHtml = b.coverUrl
-        ? '<img src="' + esc(b.coverUrl) + '" alt="" data-coverimg="1" style="width:200px;height:300px;object-fit:cover;border-radius:6px;flex-shrink:0;">'
+        ? '<div class="sv-cover"><img src="' + esc(b.coverUrl) + '" alt="" data-coverimg="1" style="width:100%;height:100%;object-fit:cover;display:block;"></div>'
         : '';
       var blurbs = suggesterReasonsHtml(b.suggesters, { marginTop: '.3rem' });
       var pcHtml = '';
@@ -3912,8 +3961,8 @@ function buildSortable(books) {
           blurbs +
         '</div>' +
         '<div class="move-btns">' +
-          '<button class="move-btn" onclick="moveItem(this,-1)" title="Move up">&#x25b2;</button>' +
-          '<button class="move-btn" onclick="moveItem(this,1)" title="Move down">&#x25bc;</button>' +
+          '<button type="button" class="move-btn" onclick="moveItem(this,-1)" aria-label="Move up" title="Move up">&#x25b2;<span class="tx" aria-hidden="true"> Move up</span></button>' +
+          '<button type="button" class="move-btn" onclick="moveItem(this,1)" aria-label="Move down" title="Move down">&#x25bc;<span class="tx" aria-hidden="true"> Move down</span></button>' +
         '</div>';
     }
     c.appendChild(d);
@@ -3931,7 +3980,7 @@ function buildSortable(books) {
         off.getContext('2d').drawImage(img, 0, 0, off.width, off.height);
         var out = document.createElement('canvas');
         out.width = W; out.height = H;
-        out.style.cssText = 'width:200px;height:300px;border-radius:6px;display:block;';
+        out.style.cssText = 'width:100%;height:100%;border-radius:6px;display:block;';
         var ctx = out.getContext('2d');
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(off, 0, 0, W, H);
@@ -3949,10 +3998,15 @@ function moveItem(btn, dir) {
   const idx = items.indexOf(item);
   const newIdx = idx + dir;
   if (newIdx < 0 || newIdx >= items.length) return;
+  const topBefore = btn.getBoundingClientRect().top;
   if (dir === -1) c.insertBefore(item, items[newIdx]);
   else c.insertBefore(items[newIdx], item);
   updateRanks();
   updateMoveButtons();
+  _setVoteOrder([...c.querySelectorAll('.sort-item')].map(el => el.dataset.id));
+  // Follow the book, so the same button stays under the finger or mouse for the next tap
+  window.scrollBy({ top: btn.getBoundingClientRect().top - topBefore, behavior: 'instant' });
+  if (!btn.disabled) btn.focus({ preventScroll: true });
   // briefly highlight moved item
   item.style.background = '#fffbef';
   setTimeout(() => item.style.background = '', 300);
@@ -4009,6 +4063,7 @@ async function submitVote() {
   votes[storeKey] = { ranking: items.map(el => el.dataset.id), email, discord: name, ts: Date.now(), tzo: new Date().getTimezoneOffset() };
   await fbSet(VOTES_REF, { map: votes });
   hideLoading();
+  _setVoteOrder(null);
   showMsg('vote-msg', '✓ Vote recorded — thank you!', 'ok');
   if (document.getElementById('v-receipt')?.checked) {
     const allBooks = getBooks().map(normBook);
