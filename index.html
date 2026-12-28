@@ -1201,6 +1201,29 @@ header .logo-wrap:focus-visible{outline:2px solid var(--gold);outline-offset:4px
 /* Real cover images: no dark frame, soft shadow (matches Rankings). The dark tile is only for books without a cover. */
 img.hm-cover{padding:0;background:none;box-shadow:0 2px 8px rgba(0,0,0,.18);}
 .hm-small-book{display:flex;gap:.75rem;align-items:center;}
+button.hm-small-book{width:100%;background:none;border:none;padding:0;text-align:left;font-family:'DM Sans',sans-serif;color:inherit;cursor:pointer;}
+.hm-small-book .go{display:block;margin-top:.3rem;font-size:.85rem;font-weight:600;color:#7a5a00;}
+button.hm-small-book:hover .go,.hm-aboutbtn:hover .lbl{text-decoration:underline;text-underline-offset:3px;}
+.hm-card.o-last.one{position:relative;transition:border-color .15s,box-shadow .15s;}
+.hm-card.o-last.one:hover{border-color:var(--gold);box-shadow:0 2px 10px rgba(0,0,0,.07);}
+.hm-card.o-last.one button.hm-small-book::after{content:'';position:absolute;inset:0;border-radius:14px;}
+.hm-aboutbtn{display:block;background:none;border:none;padding:0;cursor:pointer;text-align:center;font-family:'DM Sans',sans-serif;}
+.hm-aboutbtn .hm-cover{text-align:left;transition:transform .15s,box-shadow .15s;}
+.hm-aboutbtn:hover .hm-cover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.25);}
+.hm-aboutbtn .lbl{display:block;margin-top:.5rem;font-size:.78rem;font-weight:600;line-height:1.3;color:#7a5a00;}
+@media (prefers-reduced-motion:reduce){.hm-aboutbtn .hm-cover{transition:none;}.hm-aboutbtn:hover .hm-cover{transform:none;}}
+.ab-box{max-width:500px;max-height:86vh;overflow:auto;}
+.ab-top{display:flex;gap:1.1rem;align-items:flex-start;}
+.ab-top .hm-cover{width:128px;height:192px;}
+.ab-top h2{font-family:'Playfair Display',serif;font-size:1.4rem;line-height:1.25;color:var(--black);overflow-wrap:anywhere;}
+.dbc-modal-box .ab-top p{font-size:.9rem;margin-top:.25rem;}
+.ab-why{margin-top:1.1rem;padding-top:1rem;border-top:1px solid var(--border);}
+.ab-why .who{font-size:.9rem;color:var(--ink);}
+.ab-why .q{margin-top:.7rem;font-size:.9rem;line-height:1.5;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere;}
+.ab-why .q small{display:block;font-size:.78rem;color:var(--soft);}
+.ab-box .dbc-modal-bts{align-items:center;justify-content:space-between;}
+.ab-box .dbc-modal-bts .ab-rv{background:none;border:none;padding:.6rem 0;color:#7a5a00;text-decoration:underline;text-underline-offset:3px;}
+@media (max-width:520px){.ab-top .hm-cover{width:96px;height:144px;}.ab-top h2{font-size:1.2rem;}}
 .hm-small-book .hm-cover{width:44px;height:64px;padding:0;font-size:0;}
 .hm-mini{display:grid;grid-template-columns:repeat(5,22px);gap:4px;flex:none;}
 .hm-mini span{width:22px;height:22px;border-radius:4px;background:var(--cream);}
@@ -3079,7 +3102,15 @@ function badgeReadMonthStart(a) {
   const d = new Date(a.archivedAt);
   return new Date(d.getFullYear(), d.getMonth() + 1, 1);
 }
+// A bonus book with a badge window belongs to the year its window opens, not the
+// year it was added (books for next year are often set up in December).
+// The 12 hours keeps a Jan 1 start in the right year for members in other time zones.
+function bonusWindowYear(a) {
+  return a && a.bonusBook && a.windowStart ? new Date(a.windowStart + 12 * 3600 * 1000).getFullYear() : null;
+}
 function getArchiveYear(a) {
+  const wy = bonusWindowYear(a);
+  if (wy) return wy;
   const m = String(a.label||'').match(/\b(20\d{2})\b/);
   if (m) return parseInt(m[1], 10);
   if (a.archivedAt) return new Date(a.archivedAt).getFullYear();
@@ -9733,6 +9764,8 @@ function pfDisplayName(me) {
   return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : 'Member';
 }
 function pfArchiveYear(a) {
+  const wy = bonusWindowYear(a);
+  if (wy) return String(wy);
   const m = String((a && a.label) || '').match(/\b(20\d\d)\b/);
   if (m) return m[1];
   return a && a.archivedAt ? String(new Date(a.archivedAt).getFullYear()) : 'Other';
@@ -21526,7 +21559,7 @@ function homeNowCard(id, me) {
       body = `<div class="hm-myrv" style="margin-top:.9rem;"><div><div class="hm-t">Track your reading</div><div class="hm-d">Set up your profile once to mark books and see your reviews here.</div></div><button type="button" class="hm-act" onclick="homeGo('profile')">Set up profile</button></div>`;
     }
     return `<div class="hm-book">
-      ${homeCoverHtml(b, 'hm-book-cover')}
+      <button type="button" class="hm-aboutbtn hm-book-cover" data-about="${esc(String(b.id))}" aria-label="About this book: ${esc(b.title)}" onclick="openAboutBook('${_jsAttr(a.label)}','${_jsAttr(b.id)}')">${homeCoverHtml(b)}<span class="lbl">About this book</span></button>
       <div class="hm-book-info"><div class="hm-lbl" style="margin-bottom:.35rem;">The club is reading</div><div class="hm-title">${esc(b.title)}</div><div class="hm-author">${b.author ? 'by ' + esc(b.author) : ''}</div>${dropdown}</div>
       <div class="hm-book-body">${body}</div>
     </div>`;
@@ -21710,10 +21743,64 @@ function homeLastBookCard() {
     const list = homeReviewsFor(a, b, books.length > 1);
     const avg = homeAvgRating(list);
     const meta = [avg ? `Club rating ${avg.toFixed(1)}` : '', list.length ? `${list.length} review${list.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
-    return `<div class="hm-small-book">${homeCoverHtml(b)}<div><div class="hm-t">${esc(b.title)}</div><div class="hm-d">${esc(meta || (b.author ? 'by ' + b.author : ''))}</div></div></div>`;
-  }).join('<div style="height:.6rem"></div>');
-  return `<div class="hm-card o-last"><div class="hm-lbl">Last month's winner</div>${rows}</div>`;
+    // Opens this book's reviews; if nobody has reviewed it yet there's no card to open, so show the book instead
+    const go = list.length ? 'openBookReviews' : 'openAboutBook';
+    return `<button type="button" class="hm-small-book" data-about="${esc(String(b.id))}" onclick="${go}('${_jsAttr(a.label)}','${_jsAttr(b.id)}')">${homeCoverHtml(b)}<span style="display:block;min-width:0;"><span class="hm-t" style="display:block;">${esc(b.title)}</span><span class="hm-d" style="display:block;">${esc(meta || (b.author ? 'by ' + b.author : ''))}</span><span class="go">${list.length ? 'Read reviews' : 'About this book'} →</span></span></button>`;
+  }).join('<div style="height:.9rem"></div>');
+  return `<div class="hm-card o-last${books.length === 1 ? ' one' : ''}"><div class="hm-lbl">Last month's winner</div>${rows}</div>`;
 }
+
+// "About this book" pop-up, opened from a cover on Home. Everything comes from the archived book itself.
+function openAboutBook(label, bookId) {
+  const a = getArchives().find(x => x.label === label);
+  const b = a && homeWinners(a).find(x => String(x.id) === String(bookId));
+  if (!b) return;
+  const idMap = buildIdentityMap();
+  const nameOf = sg => !(sg.discord || sg.email) ? '' : String(resolveId(sg.discord || '', sg.email || '', idMap) || sg.discord || '').replace(/#\d+$/, '');
+  const sgs = normBook(b).suggesters.filter(sg => sg && (sg.discord || sg.email || sg.reason));
+  const names = [...new Set(sgs.map(nameOf).filter(n => n && !n.includes('@')))];
+  const reasons = sgs.filter(sg => String(sg.reason || '').trim());
+  const nReviews = homeReviewsFor(a, b, homeWinners(a).length > 1).length;
+  const pages = b.pageCount ? `${b.pageCount} pages${b.pagesFormat ? ` (${b.pagesFormat})` : ''}` : '';
+  const quotes = reasons.map(sg => {
+    const n = nameOf(sg);
+    return `<div class="q">${names.length > 1 && n && !n.includes('@') ? `<small>${esc(n)}</small>` : ''}“${esc(String(sg.reason).trim())}”</div>`;
+  }).join('');
+  const why = names.length || quotes
+    ? `<div class="ab-why">${names.length ? `<div class="who">${a.memberPick ? 'Picked' : 'Suggested'} by <strong>${esc(names.join(', '))}</strong></div>` : ''}${quotes}</div>` : '';
+  const wrap = document.createElement('div');
+  wrap.className = 'dbc-modal';
+  wrap.innerHTML = `<div class="dbc-modal-box ab-box" role="dialog" aria-modal="true" aria-labelledby="ab-title">
+    <div class="ab-top">${homeCoverHtml(b)}<div style="min-width:0;flex:1;">
+      <div class="hm-lbl" style="margin-bottom:.35rem;">${esc(archiveMonthName(a.label) || 'About this book')}</div>
+      <h2 id="ab-title">${esc(b.title)}</h2>${b.author ? `<p>by ${esc(b.author)}</p>` : ''}
+      ${genrePillsHtml(b.genre)}${pages ? `<p>${esc(pages)}</p>` : ''}${bookFactsHtml(b)}
+    </div></div>
+    ${why}
+    <div class="dbc-modal-bts">${nReviews ? `<button type="button" class="ab-rv" data-ab-reviews>See member reviews (${nReviews})</button>` : '<span></span>'}<button type="button" class="dbc-yes" data-ab-close>Close</button></div>
+  </div>`;
+  const close = () => {
+    document.removeEventListener('keydown', onKey); wrap.remove();
+    // Home may have redrawn while this was open, so find the button again
+    const back = [...document.querySelectorAll('#home-content [data-about]')].find(x => x.dataset.about === String(b.id));
+    if (back) back.focus({ preventScroll: true });
+  };
+  const onKey = e => {
+    if (e.key === 'Escape') { close(); return; }
+    if (e.key !== 'Tab') return;
+    const f = [...wrap.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+    e.preventDefault();
+    f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+  };
+  wrap.addEventListener('click', e => {
+    if (e.target === wrap || e.target.closest('[data-ab-close]')) close();
+    else if (e.target.closest('[data-ab-reviews]')) { close(); openBookReviews(a.label, b.id); }
+  });
+  document.addEventListener('keydown', onKey);
+  document.body.appendChild(wrap);
+  wrap.querySelector('[data-ab-close]').focus();
+}
+window.openAboutBook = openAboutBook;
 
 function homeQuarterlyCard(id) {
   const cfg = getQuarterlyConfig();
