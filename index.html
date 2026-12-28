@@ -2943,6 +2943,21 @@ function hideLoading() {
 async function fbSet(ref, data) { await setDoc(ref, data, { merge: true }); }
 // Full replace — no merge — needed when deleting fields (merge:true can't remove keys)
 async function fbSetFull(ref, data) { await setDoc(ref, data); }
+// Safe save for the shared { map: … } docs (reviews, reading statuses, votes). Everyone's entries
+// live in one doc, so never write back this browser's copy of it: it may be out of date and would
+// undo other members' changes. This re-reads the live doc, applies only our change, and retries by
+// itself if someone else saves in between. `change` edits the map in place and can run more than
+// once, so it must work from the map it's given. Throw inside it to cancel the save.
+async function fbChangeMap(ref, change) {
+  return runTransaction(db, async tx => {
+    const snap = await tx.get(ref);
+    const data = snap.exists() ? snap.data() : {};
+    const map = JSON.parse(JSON.stringify(data.map || {}));
+    change(map);
+    tx.set(ref, { ...data, map });
+    return map;
+  });
+}
 
 // ── Real-time listeners ────────────────────────────────
 let _listenersStarted = false;
@@ -4041,7 +4056,6 @@ async function submitVote() {
   const idMap = buildIdentityMap();
   const resolvedName = resolveId(name, email, idMap);
   const existingKey = Object.keys(rawVotes).find(k => resolveId(rawVotes[k].discord||k, rawVotes[k].email, idMap) === resolvedName);
-  const votes = rawVotes;
   const storeKey = existingKey || name;
   if (existingKey && !confirm(`"${existingKey}" has already voted.\n\nSubmitting will replace their existing ranking. Continue?`)) return;
   // Confirm ranking before final submit
@@ -4060,14 +4074,23 @@ async function submitVote() {
   }
   if (!confirm(confirmMsg)) return;
   showLoading('Submitting vote…');
-  votes[storeKey] = { ranking: items.map(el => el.dataset.id), email, discord: name, ts: Date.now(), tzo: new Date().getTimezoneOffset() };
-  await fbSet(VOTES_REF, { map: votes });
+  const myVote = { ranking: items.map(el => el.dataset.id), email, discord: name, ts: Date.now(), tzo: new Date().getTimezoneOffset() };
+  try {
+    await fbChangeMap(VOTES_REF, map => {
+      const mine = Object.keys(map).find(k => resolveId(map[k].discord||k, map[k].email, idMap) === resolvedName);
+      map[mine || storeKey] = myVote;
+    });
+  } catch (e) {
+    hideLoading();
+    showMsg('vote-msg', 'Your vote didn\'t save. Check your connection and press Submit again. Your order is still here.', 'err');
+    return;
+  }
   hideLoading();
   _setVoteOrder(null);
   showMsg('vote-msg', '✓ Vote recorded — thank you!', 'ok');
   if (document.getElementById('v-receipt')?.checked) {
     const allBooks = getBooks().map(normBook);
-    const rankTitles = votes[storeKey].ranking.map(id => {
+    const rankTitles = myVote.ranking.map(id => {
       const b = allBooks.find(b => String(b.id) === String(id));
       return b ? b.title : id;
     });
@@ -4932,19 +4955,15 @@ async function submitReview() {
     tzo: new Date().getTimezoneOffset()
   };
 
-  const reviews = getReviews();
-  if (!reviews[month]) reviews[month] = [];
-
   // Duplicate key: discord + bookId (for dual months) or just discord (single months)
   // Same person can review both co-winner books, but not the same book twice
   const idMap2 = buildIdentityMap();
   const resolvedDiscord = resolveId(discord, email, idMap2);
-  const existingIdx = reviews[month].findIndex(r =>
+  const isMine = r =>
     resolveId(r.discord, r.email, idMap2) === resolvedDiscord &&
-    (isDualMonth ? String(r.bookId) === String(bookId) : !r.bookId)
-  );
-  if (existingIdx >= 0) {
-    const prev = reviews[month][existingIdx];
+    (isDualMonth ? String(r.bookId) === String(bookId) : !r.bookId);
+  const prev = (getReviews()[month] || []).find(isMine);
+  if (prev) {
     // Build a readable summary of their previous review
     const prevLines = [];
     if (prev.read)     prevLines.push(`Started: ${prev.read}`);
@@ -4963,13 +4982,20 @@ Your previous review:
 ${prevSummary}
 
 Submitting will replace it. Continue?`)) return;
-    reviews[month][existingIdx] = entry;
-  } else {
-    reviews[month].push(entry);
   }
 
   showLoading('Submitting review…');
-  await fbSet(REVIEWS_REF, { map: reviews });
+  try {
+    await fbChangeMap(REVIEWS_REF, map => {
+      const list = map[month] || (map[month] = []);
+      const i = list.findIndex(isMine);
+      if (i >= 0) list[i] = entry; else list.push(entry);
+    });
+  } catch (e) {
+    hideLoading();
+    showMsg('review-msg', 'Your review didn\'t save. Check your connection and press Submit again. Everything you wrote is still here.', 'err');
+    return;
+  }
   hideLoading();
   showMsg('review-msg', '✓ Review submitted — thank you!', 'ok');
   if (document.getElementById('rv-receipt')?.checked) downloadReviewReceipt(entry);
@@ -5212,23 +5238,24 @@ async function rvAdminSave(n) {
     String(r.bookId || '') === String(updated.bookId || ''));
   if (clash && !confirm(`${who} already has a review of this book in ${month}. Save anyway and keep both?`)) return;
 
-  if (month === loc.month) {
-    reviews[month][loc.idx] = updated;
-  } else {
-    reviews[loc.month].splice(loc.idx, 1);
-    if (!reviews[loc.month].length) delete reviews[loc.month];
-    (reviews[month] = reviews[month] || []).push(updated);
-  }
   showLoading('Saving review…');
+  let saved;
   try {
-    await fbSetFull(REVIEWS_REF, { map: reviews });
+    saved = await fbChangeMap(REVIEWS_REF, map => {
+      const at = _rvAdminLocate(map, key);
+      if (!at) throw new Error('this review changed or was removed since you opened it. Close the editor and try again.');
+      if (month === at.month) { map[month][at.idx] = updated; return; }
+      map[at.month].splice(at.idx, 1);
+      if (!map[at.month].length) delete map[at.month];
+      (map[month] = map[month] || []).push(updated);
+    });
   } catch (e) {
     hideLoading();
     showMsg('rv-ed-msg', 'Could not save: ' + esc(e && e.message ? e.message : e), 'err');
     return;
   }
   hideLoading();
-  CACHE.reviews = reviews;
+  CACHE.reviews = saved;
   _rvAdminEditing = null;
   renderAdminReviewEditor();
   showMsg('rv-admin-msg', `✓ Saved ${esc(discord)}'s review for ${esc(month)}.`, 'ok');
@@ -5242,11 +5269,15 @@ async function rvAdminDelete(n) {
   if (!loc) { showMsg('rv-admin-msg', 'That review changed or was already removed. The list has been refreshed.', 'err'); renderAdminReviewList(); return; }
   const r = reviews[loc.month][loc.idx];
   if (!confirm(`Delete ${r.discord || 'this member'}'s review for ${loc.month}?\n\nThis can't be undone. Badges and stats that came from this review will recalculate.`)) return;
-  reviews[loc.month].splice(loc.idx, 1);
-  if (!reviews[loc.month].length) delete reviews[loc.month];
   showLoading('Deleting review…');
+  let saved;
   try {
-    await fbSetFull(REVIEWS_REF, { map: reviews });
+    saved = await fbChangeMap(REVIEWS_REF, map => {
+      const at = _rvAdminLocate(map, key);
+      if (!at) return; // already gone
+      map[at.month].splice(at.idx, 1);
+      if (!map[at.month].length) delete map[at.month];
+    });
   } catch (e) {
     hideLoading();
     showMsg('rv-admin-msg', 'Could not delete: ' + esc(e && e.message ? e.message : e), 'err');
@@ -7970,7 +8001,7 @@ async function wipeSurveyResponses(sid) {
   renderAdmin(); renderAdminSurveys();
 }
 window.wipeSurveyResponses = wipeSurveyResponses;
-async function deleteVote(name) { if (!confirm(`Remove vote for "${name}"?`)) return; showLoading('Removing…'); const v = getVotes(); delete v[name]; await fbSet(VOTES_REF, {map:v}); hideLoading(); }
+async function deleteVote(name) { if (!confirm(`Remove vote for "${name}"?`)) return; showLoading('Removing…'); try { await fbChangeMap(VOTES_REF, map => { delete map[name]; }); } catch (e) { alert('Could not remove the vote. Please try again.'); } hideLoading(); }
 async function saveGoodreadsLink(id) {
   const input = document.getElementById('gr-link-' + id);
   const msg = document.getElementById('gr-msg-' + id);
@@ -8321,14 +8352,12 @@ async function doSimpleRenameArchive(idx, newLabel) {
   const archives = JSON.parse(JSON.stringify(getArchives()));
   const oldLabel = archives[idx].label;
   archives[idx].label = newLabel;
-  const reviews = JSON.parse(JSON.stringify(getReviews()));
-  if (reviews[oldLabel]) {
-    const existing = reviews[newLabel] || [];
-    reviews[newLabel] = existing.concat(reviews[oldLabel]);
-    delete reviews[oldLabel];
-  }
   await fbSetFull(ARCHIVES_REF, { list: archives });
-  await fbSetFull(REVIEWS_REF, { map: reviews });
+  await fbChangeMap(REVIEWS_REF, map => {
+    if (!map[oldLabel]) return;
+    map[newLabel] = (map[newLabel] || []).concat(map[oldLabel]);
+    delete map[oldLabel];
+  });
   hideLoading();
   document.getElementById('rename-archive-area').innerHTML = '<p style="color:var(--ok);font-size:.85rem;">✓ Renamed.</p>';
   renderAdmin();
@@ -8384,25 +8413,17 @@ async function saveRenameAndSplit() {
   const newWinnerTitle = gwList[idx] && gwList[idx].winnerBooks.length ? gwList[idx].winnerBooks[0].title : null;
   const isDualNew = !!(archives[idx].dualWinners && archives[idx].dualWinners.length);
 
-  const reviews = JSON.parse(JSON.stringify(getReviews()));
-  const keptOld = [];
-  const movedNew = [];
-  entries.forEach((r, i) => {
-    const clean = {...r}; delete clean._i;
-    if (assign[i] === 'new') {
-      if (!isDualNew && newWinnerTitle) clean.bookTitle = newWinnerTitle;
-      clean.month = newLabel;
-      movedNew.push(clean);
-    } else {
-      keptOld.push(clean);
-    }
-  });
-  reviews[oldLabel] = keptOld;
-  const existingNew = reviews[newLabel] || [];
-  reviews[newLabel] = existingNew.concat(movedNew);
-
+  const moving = new Set(entries.filter((r, i) => assign[i] === 'new').map(r => _rvAdminKey(oldLabel, r)));
   await fbSetFull(ARCHIVES_REF, { list: archives });
-  await fbSetFull(REVIEWS_REF, { map: reviews });
+  await fbChangeMap(REVIEWS_REF, map => {
+    // A review submitted while this panel was open stays with the old label
+    const list = map[oldLabel] || [];
+    const movedNew = list.filter(r => moving.has(_rvAdminKey(oldLabel, r))).map(r => ({
+      ...r, month: newLabel, ...(!isDualNew && newWinnerTitle ? { bookTitle: newWinnerTitle } : {})
+    }));
+    map[oldLabel] = list.filter(r => !moving.has(_rvAdminKey(oldLabel, r)));
+    map[newLabel] = (map[newLabel] || []).concat(movedNew);
+  });
   hideLoading();
   _renameState = null;
   document.getElementById('rename-archive-area').innerHTML = '<p style="color:var(--ok);font-size:.85rem;">✓ Renamed and reviews split.</p>';
@@ -8592,7 +8613,7 @@ async function pfSetProgress(bookId, sel) {
   const prev = progressForMember(_pgIdentity.discord, _pgIdentity.email, null, _pgIdentity.key)[bookId] || '';
   if (!status || prev === status) return;
   if (!(await confirmProgressChange(progressBookTitle(bookId), status))) { renderProgressTab(); return; }
-  await writeProgress(bookId, status);
+  if (!(await writeProgress(bookId, status))) return;
   renderProfileTab();
   progressUndoToast(bookId, status, prev || 'not-started');
 }
@@ -8619,28 +8640,38 @@ function goToReviewForm(month, bookId) {
 window.goToReviewForm = goToReviewForm;
 
 // Shared write for a member's reading status (My Reading and the Home page both use it)
+// Returns false (and tells the member) if it couldn't be saved.
 async function writeProgress(bookId, status) {
-  if (!_pgIdentity) return;
-  const progress = JSON.parse(JSON.stringify(getReadingProgress()));
-  if (!progress[_pgIdentity.key]) progress[_pgIdentity.key] = {};
-  progress[_pgIdentity.key][bookId] = status;
-  // Write a finish timestamp the first time a book is marked finished.
-  // Only set if not already present — prevents re-toggling from resetting the clock,
-  // which would allow replaying the Speed Reader / Just In Time windows.
-  if (status === 'finished' && !progress[_pgIdentity.key][bookId + '_ts']) {
-    progress[_pgIdentity.key][bookId + '_ts'] = Date.now();
-  }
-  // Clear the timestamp if the member un-marks finished (moves to any other status)
-  if (status !== 'finished') {
-    delete progress[_pgIdentity.key][bookId + '_ts'];
-  }
-  // DNF reasons from the pop-up live beside the status; leaving DNF clears them
-  if (status === 'dnf' && _pendingDnfWhy) progress[_pgIdentity.key][bookId + '_dnfWhy'] = _pendingDnfWhy;
-  if (status !== 'dnf') delete progress[_pgIdentity.key][bookId + '_dnfWhy'];
+  if (!_pgIdentity) return false;
+  const key = _pgIdentity.key, now = Date.now(), dnfWhy = _pendingDnfWhy;
   _pendingDnfWhy = null;
-  CACHE.readingProgress = progress; // show the change right away; the listener confirms it
-  // Full write: a merge write can't remove keys, so cleared timestamps/DNF reasons would come back
-  await fbSetFull(PROGRESS_REF, { map: progress });
+  const apply = map => {
+    const mine = map[key] || (map[key] = {});
+    mine[bookId] = status;
+    // Write a finish timestamp the first time a book is marked finished.
+    // Only set if not already present — prevents re-toggling from resetting the clock,
+    // which would allow replaying the Speed Reader / Just In Time windows.
+    // Un-marking finished (moving to any other status) clears it.
+    if (status === 'finished') { if (!mine[bookId + '_ts']) mine[bookId + '_ts'] = now; }
+    else delete mine[bookId + '_ts'];
+    // DNF reasons from the pop-up live beside the status; leaving DNF clears them
+    if (status !== 'dnf') delete mine[bookId + '_dnfWhy'];
+    else if (dnfWhy) mine[bookId + '_dnfWhy'] = dnfWhy;
+  };
+  // Show the change right away; the listener confirms it
+  const before = CACHE.readingProgress;
+  const shown = JSON.parse(JSON.stringify(before || {}));
+  apply(shown);
+  CACHE.readingProgress = shown;
+  try {
+    await fbChangeMap(PROGRESS_REF, apply);
+    return true;
+  } catch (e) {
+    if (CACHE.readingProgress === shown) CACHE.readingProgress = before;
+    dbcToast("That didn't save. Check your connection and try again.");
+    refreshActiveTab();
+    return false;
+  }
 }
 
 async function setProgress(bookId, status, btn) {
@@ -8659,7 +8690,7 @@ async function setProgress(bookId, status, btn) {
     const hint = card.querySelector('[id^="review-hint-"]');
     if (hint) hint.style.display = status === 'finished' ? '' : 'none';
   }
-  await writeProgress(bookId, status);
+  if (!(await writeProgress(bookId, status))) return;
   progressUndoToast(bookId, status, prev);
 }
 window.setProgress = setProgress;
@@ -10953,11 +10984,11 @@ async function adminRemoveBadge(memberKey, badgeId) {
 
     if (pennyPlan) await fbSet(PENNY_REF, { [memberKey]: pennyPlan.patch });
     if (isBook) {
-      const progress = JSON.parse(JSON.stringify(getReadingProgress()));
-      if (!progress[memberKey]) progress[memberKey] = {};
-      progress[memberKey][badge.bookId] = 'reading';
-      delete progress[memberKey][badge.bookId + '_ts'];
-      await fbSetFull(PROGRESS_REF, { map: progress });
+      await fbChangeMap(PROGRESS_REF, map => {
+        const theirs = map[memberKey] || (map[memberKey] = {});
+        theirs[badge.bookId] = 'reading';
+        delete theirs[badge.bookId + '_ts'];
+      });
     }
     await fbSetFull(BADGE_CONFIG_REF, cfg);
     _badgeEarnerCounts = null;
@@ -11975,14 +12006,12 @@ async function saveArchiveBook(label, bookId, uid) {
     if (renaming) {
       archives[arcIdx].label = newLabel;
       // Reviews are keyed by archive label (and store it in .month) — move them over
-      const reviews = JSON.parse(JSON.stringify(getReviews()));
-      if (reviews[label]) {
-        const moved = reviews[label].map(r => ({ ...r, month: newLabel }));
-        reviews[newLabel] = (reviews[newLabel] || []).concat(moved);
-        delete reviews[label];
-      }
       await fbSetFull(ARCHIVES_REF, { list: archives });
-      await fbSetFull(REVIEWS_REF, { map: reviews });
+      await fbChangeMap(REVIEWS_REF, map => {
+        if (!map[label]) return;
+        map[newLabel] = (map[newLabel] || []).concat(map[label].map(r => ({ ...r, month: newLabel })));
+        delete map[label];
+      });
       // Monthly book badges match by bookId; their monthLabel is display/sort only, but keep it in step
       const cfg = JSON.parse(JSON.stringify(getBadgeConfig()));
       let badgeChanged = false;
@@ -21719,7 +21748,7 @@ async function homeSetProgress(bookId, status) {
   const prev = progressForMember(_pgIdentity.discord, _pgIdentity.email, null, _pgIdentity.key)[bookId] || 'not-started';
   if (prev === status) return;
   if (!(await confirmProgressChange(progressBookTitle(bookId), status))) { renderHome(); return; }
-  await writeProgress(bookId, status);
+  if (!(await writeProgress(bookId, status))) return;
   renderHome();
   progressUndoToast(bookId, status, prev);
 }
