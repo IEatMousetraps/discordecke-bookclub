@@ -1791,7 +1791,7 @@ button.pf-bdg{cursor:pointer;}
 <!-- ══════════════ VOTE ══════════════ -->
 <div id="tab-vote" class="section">
   <div class="sec-head"><h2>Cast Your Vote</h2><p>Put the books in the order you'd like to read them. #1 is your top choice.</p></div>
-  <p style="font-size:.8rem;color:var(--soft);margin-bottom:1.25rem;">📊 Want to see how past votes played out? <a href="#" style="color:var(--gold);text-decoration:none;font-weight:600;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'" onclick="event.preventDefault();const ab=document.querySelector('nav button[data-tab=analysis]');goTab('analysis',ab);setTimeout(()=>{const sb=document.querySelector('#tab-analysis .sub-tab:nth-child(3)');goSubTab('rank-dist',sb);},80);">Visit the Voting Results Breakdown →</a></p>
+  <p style="font-size:.8rem;color:var(--soft);margin-bottom:1.25rem;">📊 Want to see how past votes played out? <a href="#" style="color:var(--gold);text-decoration:none;font-weight:600;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'" onclick="event.preventDefault();openLatestResults();">See past voting results →</a></p>
   <div id="vote-closed-banner" style="display:none;"><div class="pending-box"><div class="icon">🗳️</div><h3>Voting Closed</h3><p>Voting usually opens around the 22nd of each month.<br>Check back then!</p></div></div>
   <div id="cover-mode-banner" style="display:none;margin-bottom:1rem;"></div>
   <div id="vote-content">
@@ -3194,9 +3194,62 @@ function getQuarterlyCards() { return CACHE.quarterlyCards || {}; }
 // ════════════════════════════════════════════════════════
 // NAV
 // ════════════════════════════════════════════════════════
+// Back/Forward: every page switch adds a browser history entry, and _navOnPop shows the page that
+// goes with the entry the browser lands on, where the member left it (scroll, year, profile tab).
+let _navKey = null;          // history entry on screen now
+let _navPopping = false;     // true while Back/Forward is switching pages
+const _navSeen = {};         // entry key → { y, view }
+function _navActiveTab() { const a = document.querySelector('.section.active'); return a ? a.id.replace('tab-', '') : 'home'; }
+function _navRemember() {
+  const tab = _navActiveTab();
+  const view = tab === 'rankings' ? { year: _rankingsYearSel, page: _rankingsPage }
+    : tab === 'analysis' ? { year: _metricsYearSel, month: _mxMonthLabel }
+    : tab === 'profile' ? { sub: _pfTab } : null;
+  if (_navKey) _navSeen[_navKey] = { tab, y: window.scrollY, view };
+}
+function _navNewKey() { return 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function _navPush(id) {
+  if (_navPopping || id === _navActiveTab()) return;
+  _navRemember();
+  try { history.scrollRestoration = 'manual'; } catch (e) {}
+  _navKey = _navNewKey();
+  history.pushState({ navKey: _navKey }, '', '#' + id);
+}
+// A pop-up is open: Back closes it and stays on the page, like it does in most apps
+function _navCloseOverlay() {
+  const open = () => document.querySelector('.dbc-modal, #mirror-matches-modal, #pc-modal, .nav-sheet.open') || (typeof _tour !== 'undefined' && _tour);
+  if (!open()) return false;
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  return true;
+}
+function _navOnPop(e) {
+  if (_navCloseOverlay()) {
+    history.pushState({ navKey: _navKey }, '', '#' + _navActiveTab());
+    return;
+  }
+  let id = location.hash.replace('#', '') || 'home';
+  if (!document.getElementById('tab-' + id) || (id === 'penny' && !getSettings().pennyVisible)) id = 'home';
+  _navRemember();
+  _navKey = (e.state && e.state.navKey) || _navNewKey();
+  if (!e.state || !e.state.navKey) history.replaceState({ navKey: _navKey }, '', location.hash || location.pathname + location.search);
+  const seen = _navSeen[_navKey], view = seen && seen.tab === id ? seen.view : null;
+  if (view && id === 'rankings') { _rankingsYearSel = view.year; _rankingsPage = view.page; }
+  if (view && id === 'analysis') { _metricsYearSel = view.year; _mxJumpLabel = view.month; }
+  if (view && id === 'profile') _pfTab = view.sub;
+  closeMoreMenu();
+  _navPopping = true;
+  try { goTab(id, _navBtnFor(id)); } finally { _navPopping = false; }
+  const y = seen ? seen.y : 0;
+  window.scrollTo({ top: y, behavior: 'instant' });
+  requestAnimationFrame(() => window.scrollTo({ top: y, behavior: 'instant' }));
+}
+window.addEventListener('popstate', _navOnPop);
+// Let the browser handle scroll itself on a reload
+window.addEventListener('pagehide', () => { try { history.scrollRestoration = 'auto'; } catch (e) {} });
+
 function goTab(id, btn) {
   if (id !== 'penny' && typeof window.pennyRecordStop === 'function') window.pennyRecordStop();
-  location.hash = id;
+  _navPush(id);
   document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
   document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
   // Also clear active state on admin header button
@@ -6525,6 +6578,11 @@ function openMonthResults(label) {
   }, 150);
 }
 window.openMonthResults = openMonthResults;
+function openLatestResults() {
+  const a = getArchives().filter(x => monthHasResults(x.label) && !x.memberPick).pop();
+  if (a) openMonthResults(a.label); else homeGo('analysis');
+}
+window.openLatestResults = openLatestResults;
 function showMonthDetail(idx, el) {
   const tabs = el && el.parentElement ? el.parentElement.querySelectorAll('.month-tab') : document.querySelectorAll('#analysis-voting-area .month-tab');
   tabs.forEach(t => t.classList.remove('active'));
@@ -22175,11 +22233,15 @@ const _initTab = location.hash.replace('#', '');
 const _validTabs = ['home','suggest','vote','results','review','surveys','rankings','analysis','profile','quarterly','penny','admin'];
 if (_initTab && _validTabs.includes(_initTab)) {
   const _btn = document.querySelector(`nav button[data-tab="${_initTab}"]`) || document.getElementById('admin-nav-btn');
-  goTab(_initTab, _btn);
+  _navPopping = true; // opening straight to a page isn't a page switch
+  try { goTab(_initTab, _btn); } finally { _navPopping = false; }
 } else {
   syncNavActive('home');
   renderHome();
 }
+// Give the page this visit starts on its own history entry (kept across a reload)
+_navKey = (history.state && history.state.navKey) || _navNewKey();
+history.replaceState({ navKey: _navKey }, '', location.href);
 startListeners();
 applyIdentityCookieToForms();
 if (document.getElementById('tab-home')?.classList.contains('active')) renderHome();
