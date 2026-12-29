@@ -2298,6 +2298,8 @@ button.bd-row:hover b{text-decoration:underline;}
       <!-- Monthly Book Badges List -->
       <div class="card">
         <h3 style="font-family:'Playfair Display',serif;font-size:1.1rem;margin-bottom:.75rem;">Monthly Book Badges</h3>
+        <div id="badge-storage"></div>
+        <div id="badge-storage-msg" role="status"></div>
         <div id="admin-mbb-list"></div>
       </div>
 
@@ -11336,6 +11338,85 @@ async function adminToggleBadgeSetting(setting, badgeId, val) {
 }
 window.adminToggleBadgeSetting = adminToggleBadgeSetting;
 
+// ── Badge icons: size and storage ─────────────────────
+// Every badge setting and icon shares one Firestore document (club/badgeConfig), which can't pass
+// 1 MB, so icons must stay small. The whole picture is kept (no cropping): book covers need their
+// tall shape. 160px on the long side as WebP, about 5–13 KB and sharp on phones. Browsers that
+// can't write WebP get JPEG, or an 80px PNG when the picture has see-through parts.
+const BADGE_DOC_MAX = 1048576, BADGE_ICON_BIG = 20000;
+function _badgeIconUrl(img) {
+  const draw = max => {
+    const scale = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.width * scale)); c.height = Math.max(1, Math.round(img.height * scale));
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    return c;
+  };
+  const c = draw(160), webp = c.toDataURL('image/webp', 0.85);
+  if (webp.startsWith('data:image/webp')) return webp;
+  const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  for (let i = 3; i < px.length; i += 4) if (px[i] < 255) return draw(80).toDataURL('image/png');
+  return c.toDataURL('image/jpeg', 0.85);
+}
+// How Firestore counts a document's size: text by its bytes + 1, numbers 8, true/false/empty 1
+function _fsSize(x) {
+  const str = t => new TextEncoder().encode(t).length + 1;
+  if (x === null || x === undefined || typeof x === 'boolean') return 1;
+  if (typeof x === 'number') return 8;
+  if (typeof x === 'string') return str(x);
+  if (Array.isArray(x)) return x.reduce((n, y) => n + _fsSize(y), 0);
+  return Object.keys(x).reduce((n, k) => n + str(k) + _fsSize(x[k]), 0);
+}
+const _bigIcons = cfg => [...(cfg.monthlyBookBadges || []), ...(cfg.customBadges || [])].filter(b => (b.iconDataUrl || '').length > BADGE_ICON_BIG);
+function renderBadgeStorage() {
+  const el = document.getElementById('badge-storage'); if (!el) return;
+  const cfg = getBadgeConfig(), used = (_fsSize(cfg) + 100) / BADGE_DOC_MAX * 100, big = _bigIcons(cfg).length;
+  const pct = used >= 99 ? used.toFixed(1) : String(Math.max(1, Math.round(used)));
+  const tight = used >= 80;
+  el.innerHTML = `<div style="display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;padding:.65rem .75rem;margin-bottom:.9rem;border:1px solid ${tight ? 'var(--danger-ink)' : 'var(--line)'};border-radius:6px;">
+    <div style="flex:1;min-width:200px;">
+      <div style="font-size:.85rem;font-weight:600;color:${tight ? 'var(--danger-ink)' : 'var(--text)'};">Badge storage: ${pct}% full</div>
+      <div style="height:6px;border-radius:3px;background:var(--line);margin:.35rem 0;overflow:hidden;" aria-hidden="true"><div style="height:100%;width:${Math.min(100, used)}%;background:${tight ? 'var(--danger-ink)' : 'var(--gold)'};"></div></div>
+      <div style="font-size:.78rem;color:var(--muted);">${big ? `${big} older icon${big === 1 ? ' is' : 's are'} much bigger than needed.` : tight ? 'Delete a badge or two you no longer use before adding more.' : 'Plenty of room for new badges.'}</div>
+    </div>
+    ${big ? '<button type="button" class="btn btn-primary btn-sm" onclick="shrinkBadgeIcons()">Shrink old icons</button>' : ''}
+  </div>`;
+}
+async function shrinkBadgeIcons() {
+  const big = _bigIcons(getBadgeConfig());
+  if (!big.length) return;
+  if (!(await dbcConfirm(`Shrink ${big.length} old icon${big.length === 1 ? '' : 's'}?`, 'They keep the same picture and shape, just saved smaller. Names, descriptions and who earned them don\'t change. Make a Full Backup first if you want to keep the big versions.', 'Yes, shrink them'))) return;
+  showLoading('Shrinking icons…');
+  try {
+    const small = new Map();   // old picture → smaller one. Pictures that won't load are left alone
+    let skipped = 0;
+    for (const b of big) {
+      const img = await new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = b.iconDataUrl; });
+      const url = img ? _badgeIconUrl(img) : '';
+      if (url && url.length < b.iconDataUrl.length) small.set(b.iconDataUrl, url); else skipped++;
+    }
+    // Change only the pictures, on the live copy, so nothing saved in the meantime is undone
+    const saved = await runTransaction(db, async tx => {
+      const snap = await tx.get(BADGE_CONFIG_REF);
+      if (!snap.exists()) throw new Error('the badge settings weren\'t found');
+      const cfg = snap.data();
+      ['monthlyBookBadges', 'customBadges'].forEach(k => (cfg[k] || []).forEach(b => { if (small.has(b.iconDataUrl)) b.iconDataUrl = small.get(b.iconDataUrl); }));
+      tx.set(BADGE_CONFIG_REF, cfg);
+      return cfg;
+    });
+    CACHE.badgeConfig = Object.assign({ disabled:{}, hidden:{}, organic:{}, customBadges:[], overrides:{} }, saved);
+    _mbbEdit = null;   // an open editor would still hold the big picture
+    renderAdminBadgeControls(); renderAdminCustomBadgesList(); renderAdminMbbList();
+    showMsg('badge-storage-msg', `✓ ${small.size} icon${small.size === 1 ? '' : 's'} shrunk.${skipped ? ` ${skipped} couldn't be shrunk and stayed as they were.` : ''}`, 'ok');
+  } catch (e) {
+    console.warn('Shrinking icons failed:', e);
+    showMsg('badge-storage-msg', 'The icons weren\'t changed. Check your connection and try again.', 'err');
+  } finally { hideLoading(); }
+}
+window.shrinkBadgeIcons = shrinkBadgeIcons;
+
 // ── Custom badge creator ──────────────────────────────
 let _customIconDataUrl = null;
 
@@ -11347,18 +11428,7 @@ function previewCustomIcon(input) {
   reader.onload = e => {
     const img = new Image();
     img.onload = () => {
-      // Downscale (preserving aspect ratio, no cropping) so the badge icon
-      // stays tiny — see previewMbbIcon for rationale. Not cropping to a
-      // square keeps tall images (e.g. book covers) recognizable.
-      const MAX = 80;
-      const scale = Math.min(1, MAX / Math.max(img.width, img.height));
-      const w = Math.max(1, Math.round(img.width * scale));
-      const h = Math.max(1, Math.round(img.height * scale));
-      const canvas = document.createElement('canvas');
-      canvas.width = w; canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, w, h);
-      _customIconDataUrl = canvas.toDataURL('image/png');
+      _customIconDataUrl = _badgeIconUrl(img);
       const preview = document.getElementById('cb-icon-preview');
       preview.style.display = '';
       preview.innerHTML = `<img src="${_customIconDataUrl}" style="width:40px;height:40px;object-fit:contain;">`;
@@ -11454,20 +11524,7 @@ window.previewMbbIcon = function(input) {
   reader.onload = e => {
     const img = new Image();
     img.onload = () => {
-      // Downscale (preserving aspect ratio) so the badge icon stays tiny
-      // (raw uploaded photos/covers can be several MB, which blows past
-      // Firestore's 1MB per-document limit and makes the save hang forever).
-      // We do NOT crop to a square — book covers need to keep their tall
-      // shape so they still read as "a book" in the small badge icon slot.
-      const MAX = 80;
-      const scale = Math.min(1, MAX / Math.max(img.width, img.height));
-      const w = Math.max(1, Math.round(img.width * scale));
-      const h = Math.max(1, Math.round(img.height * scale));
-      const canvas = document.createElement('canvas');
-      canvas.width = w; canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, w, h);
-      _mbbIconDataUrl = canvas.toDataURL('image/png');
+      _mbbIconDataUrl = _badgeIconUrl(img);
       const prev = document.getElementById('mbb-icon-preview');
       if (prev) { prev.style.display='block'; prev.innerHTML=`<img src="${_mbbIconDataUrl}" style="width:40px;height:40px;object-fit:contain;">`; }
     };
@@ -11537,6 +11594,7 @@ function clearMbbForm() {
 window.clearMbbForm = clearMbbForm;
 
 function renderAdminMbbList() {
+  renderBadgeStorage();
   const area = document.getElementById('admin-mbb-list');
   if (!area) return;
   const cfg = getBadgeConfig();
@@ -11730,15 +11788,7 @@ function adminMbbEditIcon(input) {
   reader.onload = e => {
     const img = new Image();
     img.onload = () => {
-      // Same downscale as the creator: max 80px, aspect ratio preserved, no crop
-      const MAX = 80;
-      const scale = Math.min(1, MAX / Math.max(img.width, img.height));
-      const w = Math.max(1, Math.round(img.width * scale));
-      const h = Math.max(1, Math.round(img.height * scale));
-      const canvas = document.createElement('canvas');
-      canvas.width = w; canvas.height = h;
-      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-      if (_mbbEdit) { _mbbEdit.iconDataUrl = canvas.toDataURL('image/png'); _mbbEditIconPreview(); }
+      if (_mbbEdit) { _mbbEdit.iconDataUrl = _badgeIconUrl(img); _mbbEditIconPreview(); }
     };
     img.onerror = () => { showMsg('mbbe-msg', 'Could not read that image file.', 'err'); };
     img.src = e.target.result;
@@ -13412,7 +13462,7 @@ const BK_PARTS = [
   { id: 'ballot',    name: "This month's books and votes", docs: ['books', 'votes'],           count: d => `${_bkN(_bkLen(d.books?.list), 'book')}, ${_bkN(_bkLen(d.votes?.map), 'vote')}` },
   { id: 'archives',  name: 'Past months',                docs: ['archives'],                   count: d => _bkN(_bkLen(d.archives?.list), 'month') },
   { id: 'surveys',   name: 'Surveys and answers',        docs: ['surveys', 'surveyResponses', 'surveyDraft'], count: d => `${_bkN(_bkLen(d.surveys?.list), 'survey')}, ${_bkN(_bkSum(d.surveyResponses?.map), 'response')}` },
-  { id: 'badges',    name: 'Badge settings and granted badges', docs: ['badgeConfig'],         count: d => _bkN(_bkLen(d.badgeConfig?.customBadges), 'custom badge') },
+  { id: 'badges',    name: 'Badge settings and granted badges', docs: ['badgeConfig'],         count: d => _bkN(_bkLen(d.badgeConfig?.monthlyBookBadges) + _bkLen(d.badgeConfig?.customBadges), 'badge') },
   { id: 'quarterly', name: 'Bingo and passports',        docs: ['quarterlyConfig', 'quarterlyConfigDraft', 'quarterlyCards'], count: d => _bkN(_bkLen(d.quarterlyCards?.map), 'current card') },
   { id: 'penny',     name: "Penny's history with members, and her books", docs: ['pennyData'], count: d => _bkN(Object.keys(d.pennyData || {}).filter(k => !PENNY_SHARED_KEYS.has(k)).length, 'member') },
   { id: 'artifacts', name: 'Postcard and bookmark images', docs: ['artifacts'], match: id => id.startsWith('artifact'), count: d => _bkN(Object.entries(d).filter(([k, x]) => k.startsWith('artifact') && x && x.dataUrl).length, 'image') },
