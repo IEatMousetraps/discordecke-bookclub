@@ -1028,6 +1028,29 @@ button.hm-small-book:hover .go,.hm-aboutbtn:hover .lbl{text-decoration:underline
 }
 
 /* Confirm pop-up, undo toast */
+/* ── Google sign-in ── */
+.ac-card{display:flex;align-items:center;gap:.9rem;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:.9rem 1.1rem;margin:1rem 0 1.25rem;}
+.ac-card .tx{flex:1 1 220px;min-width:0;font-size:.9rem;line-height:1.45;color:var(--text-2);}
+.ac-card .tx b{display:block;color:var(--text);}
+.ac-btn{background:var(--gold);color:var(--black);border:none;border-radius:8px;font:700 .88rem 'DM Sans',sans-serif;padding:.65rem 1.1rem;min-height:44px;cursor:pointer;}
+.ac-btn:disabled{opacity:.6;cursor:default;}
+.ac-link{background:none;border:none;padding:.2rem 0;color:var(--link);font:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer;}
+.ac-gate:not(:empty){margin-bottom:1rem;padding-bottom:1rem;border-bottom:1px solid var(--line);}
+.ac-gate p{font-size:.85rem;color:var(--muted);margin:.7rem 0 0;}
+body.ac-in .ac-typed{display:none;}
+.dbc-modal-box.ac-box{max-width:430px;max-height:90vh;overflow:auto;}
+.dbc-modal-box.ac-box p{font-size:.92rem;line-height:1.45;color:var(--text-2);overflow-wrap:anywhere;}
+.dbc-modal-box.ac-box .ac-small{font-size:.85rem;color:var(--muted);}
+.ac-who{border:1px solid var(--line);background:var(--surface-3);border-radius:10px;padding:.85rem 1rem;margin-top:.9rem;overflow-wrap:anywhere;}
+.ac-who b{display:block;font:700 1.25rem 'Playfair Display',serif;color:var(--text);}
+.ac-who span{display:block;font-size:.85rem;color:var(--muted);margin-top:.2rem;}
+.ac-box label{display:block;font:600 .88rem 'DM Sans',sans-serif;text-transform:none;letter-spacing:normal;color:var(--text);margin:.9rem 0 .3rem;}
+.ac-box .dbc-modal-bts .ac-link{min-height:44px;font-weight:500;margin-right:auto;}
+.ac-row{border:1px solid var(--line);border-radius:8px;padding:.8rem .9rem;margin-bottom:.6rem;font-size:.88rem;color:var(--text);overflow-wrap:anywhere;}
+.ac-row small{display:block;font-size:.8rem;color:var(--muted);margin-top:.15rem;line-height:1.45;}
+.ac-row .bts{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin-top:.6rem;}
+.ac-row select{font-size:.88rem;padding:.45rem .55rem;max-width:100%;}
+.ac-h{font:600 .95rem 'DM Sans',sans-serif;color:var(--text);margin:1.4rem 0 .6rem;}
 .dbc-modal{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:rgba(17,17,17,.5);padding:1rem;}
 .dbc-modal-box{background:#fff;border-radius:14px;max-width:390px;width:100%;padding:1.25rem;box-shadow:0 20px 50px rgba(0,0,0,.3);}
 .dbc-modal-box h3{font-size:1.05rem;color:var(--black);line-height:1.35;}
@@ -1475,6 +1498,7 @@ button.bd-row:hover b{text-decoration:underline;}
       <div class="nm-sep"></div>
       <button type="button" class="nm-plain" onclick="startTour()">How the club works</button>
       <button type="button" class="nm-plain" onclick="openWhatsNew()">What's new</button>
+      <button type="button" class="nm-plain ac-menu" hidden></button>
     </div>
   </div>
 </nav>
@@ -1512,6 +1536,7 @@ button.bd-row:hover b{text-decoration:underline;}
     <button type="button" class="ns-item" id="sheet-quarterly" onclick="sheetGo('quarterly')" style="display:none;">Quarterly Activity</button>
     <button type="button" class="ns-item" onclick="closeNavSheet();startTour()">How the club works</button>
     <button type="button" class="ns-item" onclick="closeNavSheet();openWhatsNew()">What's new</button>
+    <button type="button" class="ns-item ac-menu" hidden></button>
     <button type="button" class="ns-item" onclick="siteRefresh(this)">Refresh the site</button>
     <button type="button" class="ns-item muted" onclick="sheetGo('admin')">Admin</button>
   </div>
@@ -1534,7 +1559,7 @@ button.bd-row:hover b{text-decoration:underline;}
         <div class="f-group"><label>Book Title *</label><input type="text" id="s-title" placeholder="e.g. Beloved"></div>
         <div class="f-group"><label>Author *</label><input type="text" id="s-author" placeholder="e.g. Toni Morrison"></div>
       </div>
-      <div class="grid2">
+      <div class="grid2 ac-typed">
         <div class="f-group"><label>Email *</label><input type="email" id="s-email" placeholder="you@email.com"></div>
         <div class="f-group"><label>Discord Username *</label><input type="text" id="s-discord" placeholder="user#0000"></div>
       </div>
@@ -1602,10 +1627,10 @@ button.bd-row:hover b{text-decoration:underline;}
   <div id="cover-mode-banner" style="display:none;margin-bottom:1rem;"></div>
   <div id="vote-content">
     <div class="card" style="padding:1.25rem;" id="vote-identity-card">
-      <div class="grid3">
+      <div class="grid3 ac-typed">
         <div class="f-group"><label>Email *</label><input type="email" id="v-email" placeholder="you@email.com"></div>
       </div>
-      <div class="grid2">
+      <div class="grid2 ac-typed">
         <div class="f-group"><label>Discord Username *</label><input type="text" id="v-discord" placeholder="user#0000"></div>
       </div>
       <div id="vote-identity-banner"></div>
@@ -1648,7 +1673,7 @@ button.bd-row:hover b{text-decoration:underline;}
   </div>
   <div id="review-form-content">
     <div class="card" id="review-identity-card">
-      <div class="grid2">
+      <div class="grid2 ac-typed">
         <div class="f-group"><label>Email *</label><input type="email" id="rv-email" placeholder="you@email.com" oninput="updateReviewMonthMarks();updateReviewBookMarks();"></div>
         <div class="f-group"><label>Discord Username *</label><input type="text" id="rv-discord" placeholder="user#0000" oninput="updateReviewMonthMarks();updateReviewBookMarks();"></div>
       </div>
@@ -1733,6 +1758,7 @@ button.bd-row:hover b{text-decoration:underline;}
   <!-- Shared identity gate -->
   <div id="profile-identity-card" class="card">
     <div class="pf-gate-head"><h2>My Profile</h2><p>Your reading, reviews, badges and survey answers, all in one place.</p></div>
+    <div class="ac-gate"></div>
     <div class="grid2">
       <div class="f-group"><label for="profile-email">Email *</label><input type="email" id="profile-email" placeholder="you@email.com"></div>
       <div class="f-group"><label for="profile-discord">Discord Username *</label><input type="text" id="profile-discord" placeholder="user#0000"></div>
@@ -1821,6 +1847,7 @@ button.bd-row:hover b{text-decoration:underline;}
   <!-- Identity gate -->
   <div id="quarterly-identity-card" class="card">
     <p style="font-size:.85rem;color:var(--soft);margin-bottom:.75rem;">Enter your details to load or create your activity card.</p>
+    <div class="ac-gate"></div>
     <div class="grid2">
       <div class="f-group"><label>Email *</label><input type="email" id="qa-email" placeholder="you@email.com"></div>
       <div class="f-group"><label>Discord Username *</label><input type="text" id="qa-discord" placeholder="user#0000"></div>
@@ -1869,7 +1896,7 @@ button.bd-row:hover b{text-decoration:underline;}
     <div class="sub-tabs" style="margin-bottom:1.5rem;">
       <button class="sub-tab active" onclick="goAdminTab('manage',this)">Manage</button>
       <button class="sub-tab" onclick="goAdminTab('live-results',this)">📊 Live Results</button>
-      <button class="sub-tab" onclick="goAdminTab('members-overview',this)">👥 Members</button>
+      <button class="sub-tab" onclick="goAdminTab('members-overview',this)">👥 Members<span class="pbr-count ac-count" style="display:none;" title="Sign-ins waiting for you"></span></button>
       <button class="sub-tab" onclick="goAdminTab('reading-progress-admin',this)">📖 Reading Progress</button>
       <button class="sub-tab" onclick="goAdminTab('reviews-admin',this)">✍️ Reviews</button>
       <button class="sub-tab" onclick="goAdminTab('badges-admin',this)">🏅 Badge Manager</button>
@@ -2173,6 +2200,7 @@ button.bd-row:hover b{text-decoration:underline;}
     <div id="admin-sub-members-overview" style="display:none;">
       <div class="sub-tabs" style="margin-bottom:1.25rem;">
         <button class="sub-tab active" id="members-sub-btn-directory" onclick="goMembersTab('directory',this)">Member Directory</button>
+        <button class="sub-tab" id="members-sub-btn-signins" onclick="goMembersTab('signins',this)">🔑 Sign-ins<span class="pbr-count ac-count" style="display:none;"></span></button>
         <button class="sub-tab" id="members-sub-btn-comparison" onclick="goMembersTab('comparison',this)">Member Comparison</button>
         <button class="sub-tab" id="members-sub-btn-ballots" onclick="goMembersTab('ballots',this)">🗳️ Ballot Box</button>
         <button class="sub-tab" id="members-sub-btn-health" onclick="goMembersTab('health',this)">📈 Club Health</button>
@@ -2180,6 +2208,9 @@ button.bd-row:hover b{text-decoration:underline;}
       </div>
       <div id="members-sub-directory">
         <div id="member-directory-area"></div>
+      </div>
+      <div id="members-sub-signins" style="display:none;">
+        <div id="signins-area"></div>
       </div>
       <div id="members-sub-comparison" style="display:none;">
         <div id="member-compare-area"><p style="font-size:.85rem;color:var(--soft);">Loading…</p></div>
@@ -2566,8 +2597,11 @@ button.bd-row:hover b{text-decoration:underline;}
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import {
   getFirestore, doc, setDoc, getDoc, onSnapshot, runTransaction,
-  collection, getDocsFromServer, writeBatch
+  collection, getDocsFromServer, writeBatch, query, where, documentId
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import {
+  getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyARdDVksDZ1R7NthYEPfYQs0ugDCsAMvug",
@@ -2764,6 +2798,7 @@ function startListeners() {
     _homeLoaded.add('settings');
     updatePennyNavVisibility();
     refreshActiveTab();
+    acRefresh();
   });
   onSnapshot(BOOKS_REF, snap => {
     CACHE.books = snap.exists() ? (snap.data().list || []) : []; _homeLoaded.add('books');
@@ -2782,7 +2817,7 @@ function startListeners() {
     refreshActiveTab();
   });
   onSnapshot(SRESP_REF, snap => {
-    CACHE.surveyResponses = snap.exists() ? (snap.data().map || {}) : {};
+    CACHE.surveyResponses = snap.exists() ? (snap.data().map || {}) : {}; _homeLoaded.add('sresp');
     refreshActiveTab();
   });
   onSnapshot(REVIEWS_REF, snap => {
@@ -3387,6 +3422,7 @@ function resolveCanonKey(discord, email, identityMap) {
 
 function clearSuggestForm() {
   ['s-title','s-author','s-email','s-discord','s-reason','s-pages'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  if (_ac.linked) applyIdentityCookieToForms();
   const g1 = document.getElementById('s-genre');  if (g1) g1.value = '';
   const g2 = document.getElementById('s-genre2'); if (g2) g2.value = '';
   const pf = document.getElementById('s-pages-format'); if (pf) pf.value = '';
@@ -4216,7 +4252,7 @@ function renderMemberSurveys() {
     area.innerHTML = `
       <div class="card" id="scard-${s.id}">
         <h3 style="font-family:'Playfair Display',serif;font-size:1.1rem;margin-bottom:1rem;">${esc(s.title)}</h3>
-        <div class="grid2" style="margin-bottom:.75rem;">
+        <div class="grid2 ac-typed" style="margin-bottom:.75rem;">
           <div class="f-group"><label>Email *</label><input type="email" id="sr-email-${s.id}" placeholder="you@email.com"></div>
           <div class="f-group"><label>Discord Username *</label><input type="text" id="sr-name-${s.id}" placeholder="user#0000"></div>
         </div>
@@ -4257,7 +4293,7 @@ function openSurveyDetail(sid) {
     </div>
     <div class="card" id="scard-${survey.id}">
       <h3 style="font-family:'Playfair Display',serif;font-size:1.1rem;margin-bottom:1rem;">${esc(survey.title)}</h3>
-      <div class="grid2" style="margin-bottom:.75rem;">
+      <div class="grid2 ac-typed" style="margin-bottom:.75rem;">
         <div class="f-group"><label>Email *</label><input type="email" id="sr-email-${survey.id}" placeholder="you@email.com"></div>
         <div class="f-group"><label>Discord Username *</label><input type="text" id="sr-name-${survey.id}" placeholder="user#0000"></div>
       </div>
@@ -4925,6 +4961,7 @@ Submitting will replace it. Continue?`)) return;
   if (document.getElementById('rv-receipt')?.checked) downloadReviewReceipt(entry);
   // Reset form
   ['rv-email','rv-discord','rv-dnf-reason','rv-why'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  if (_ac.linked) applyIdentityCookieToForms();
   document.querySelectorAll('input[name="rv-dnf-why"]').forEach(el => { el.checked = false; });
   document.getElementById('rv-month').value = '';
   const rvBook = document.getElementById('rv-book'); if (rvBook) rvBook.value = '';
@@ -6593,6 +6630,7 @@ function renderAdmin() {
   renderYearAdminCard();
   renderHomeAdmin();
   cleanupRetiredBadges();
+  acWatchLogins();
 }
 
 // Runs when the admin panel opens: if retired badges have crept back into the saved
@@ -7073,7 +7111,7 @@ window.filterAdminProgress = filterAdminProgress;
 
 // ── Members Overview tab ─────────────────────────────────────────────────────
 function goMembersTab(id, btn) {
-  ['directory','comparison','ballots','health','yearreview'].forEach(s => {
+  ['directory','signins','comparison','ballots','health','yearreview'].forEach(s => {
     const el = document.getElementById('members-sub-' + s);
     if (el) el.style.display = s === id ? '' : 'none';
   });
@@ -7081,6 +7119,7 @@ function goMembersTab(id, btn) {
   if (btn) btn.classList.add('active');
   if (id === 'comparison') renderMemberCompare();
   else if (id === 'directory') renderMemberDirectory();
+  else if (id === 'signins') renderSigninsAdmin();
   else if (id === 'ballots') renderBallotBox();
   else if (id === 'health') renderClubHealth();
   else if (id === 'yearreview') renderYearReview();
@@ -9966,7 +10005,7 @@ function renderProfileHead(me, st) {
     <div class="pf-av" aria-hidden="true">${esc(name.charAt(0).toUpperCase())}</div>
     <div style="min-width:0;flex:1 1 180px;">
       <div class="pf-nm">${esc(name)}</div>
-      <div class="pf-who">${remembered ? 'Remembered on this device' : 'Signed in'} · <button type="button" onclick="pfNotYou()">Not you?</button></div>
+      <div class="pf-who">${_ac.linked ? 'Signed in with Google' : remembered ? 'Remembered on this device' : 'Signed in'} · <button type="button" onclick="pfNotYou()">${_ac.linked ? 'Sign out' : 'Not you?'}</button></div>
     </div>
     <div class="pf-stats">
       <button type="button" class="pf-st" onclick="goProfileSubTab('reading')"><b>${st.finishedYear}</b><span>finished in ${esc(st.year)}</span></button>
@@ -13466,6 +13505,7 @@ const BK_PARTS = [
   { id: 'quarterly', name: 'Bingo and passports',        docs: ['quarterlyConfig', 'quarterlyConfigDraft', 'quarterlyCards'], count: d => _bkN(_bkLen(d.quarterlyCards?.map), 'current card') },
   { id: 'penny',     name: "Penny's history with members, and her books", docs: ['pennyData'], count: d => _bkN(Object.keys(d.pennyData || {}).filter(k => !PENNY_SHARED_KEYS.has(k)).length, 'member') },
   { id: 'artifacts', name: 'Postcard and bookmark images', docs: ['artifacts'], match: id => id.startsWith('artifact'), count: d => _bkN(Object.entries(d).filter(([k, x]) => k.startsWith('artifact') && x && x.dataUrl).length, 'image') },
+  { id: 'logins',    name: 'Google sign-ins', docs: [], match: id => id.startsWith('login_'), count: d => _bkN(Object.keys(d).filter(k => k.startsWith('login_')).length, 'account') },
   { id: 'settings',  name: 'Site settings, identity fixes, meeting info', docs: ['settings', 'meetingInfo'], count: d => _bkN(_bkLen(d.settings?.identityAliases), 'identity fix', 'identity fixes') },
 ];
 let _bkFile = null;    // the backup chosen for restoring
@@ -13859,6 +13899,7 @@ window.pfDismissNewBand = pfDismissNewBand;
 // 'prefill' — small inline note on submission forms where fields stay visible (Suggest, Vote, Review, Surveys)
 function rememberedBannerHtml(email, discord, mode) {
   const name = esc(discord || email);
+  if (_ac.linked) return `<div class="remembered-banner" style="font-size:.85rem;color:var(--muted);margin:.4rem 0 .65rem;">Signed in as <strong style="color:var(--text);">${name}</strong> · <button type="button" class="ac-link" onclick="acSignOut()">Sign out</button></div>`;
   if (mode === 'prefill') {
     return `<div class="remembered-banner" style="font-size:.76rem;color:var(--soft);margin:.4rem 0 .65rem;">
       👋 Remembered as <strong style="color:var(--ink);">${name}</strong> &mdash;
@@ -13872,6 +13913,7 @@ function rememberedBannerHtml(email, discord, mode) {
 }
 
 function forgetIdentity() {
+  if (_ac.linked) { acSignOut(); return; }   // signing out forgets them too
   clearIdentityCookie();
   // Clear every identity field across all pages
   ['profile-email','profile-discord',
@@ -13893,8 +13935,366 @@ function forgetIdentity() {
   _profileIdentity = null;
   _srIdentity = null;
   _qaIdentity = null;
+  updateBadgeNavDot();
 }
 window.forgetIdentity = forgetIdentity;
+
+// ════════════════════════════════════════════════════════
+// GOOGLE SIGN-IN
+// ════════════════════════════════════════════════════════
+// Step 1 of real logins: signing in is optional, and the typed email + Discord boxes still work.
+// Google proves the email. club/login_<uid> says which member that account belongs to:
+//   { uid, email, status: 'approved' | 'pending' | 'declined', discord, recEmail, note, claim, rejected, … }
+// `recEmail` + `discord` are the pair this member's records are saved under. Once approved they go
+// into the same remembered identity as before, so the rest of the site needs no changes.
+// An email the club already knows is approved as soon as the member says "that's me". Anything else
+// waits for Kaitlin (Admin → Members → Sign-ins). Nothing here locks the database: that's step 2.
+const _ac = { user: null, login: null, linked: false, loading: false, asked: false, started: false, busy: false, unsub: null };
+let _acAuth = null, _acLogins = {}, _acWatching = false;
+const AC_ERRORS = {
+  'auth/popup-blocked': 'Your browser blocked the Google window. Try again, or open the site in Safari or Chrome.',
+  'auth/network-request-failed': 'The connection dropped. Check your internet and try again.',
+  'auth/operation-not-supported-in-this-environment': 'This browser can\'t sign in with Google. Try opening the site in Safari or Chrome.',
+};
+const _acRef = uid => doc(db, 'club', 'login_' + uid);
+const acVisible = () => !!(getSettings() || {}).signInVisible;
+
+function acStart() {
+  try { _acAuth = getAuth(fbApp); } catch (e) { console.warn('Sign-in unavailable:', e); return; }
+  onAuthStateChanged(_acAuth, user => {
+    if (user && _ac.user && user.uid === _ac.user.uid) return;
+    const wasLinked = _ac.linked;
+    if (_ac.unsub) { _ac.unsub(); _ac.unsub = null; }
+    Object.assign(_ac, { user: user || null, login: null, linked: false, loading: !!user, asked: false });
+    if (wasLinked) forgetIdentity();
+    acRefresh();
+    if (!user) return;
+    // Live, so an approval shows up without reloading
+    _ac.unsub = onSnapshot(_acRef(user.uid), snap => {
+      if (!_ac.user || _ac.user.uid !== user.uid) return;
+      const was = _ac.linked;
+      _ac.loading = false;
+      _ac.login = snap.exists() ? snap.data() : null;
+      const ok = !!(_ac.login && _ac.login.status === 'approved' && _ac.login.recEmail && _ac.login.discord);
+      if (ok) {
+        _ac.linked = true;
+        acApplyIdentity(_ac.login.recEmail, _ac.login.discord, !was);
+        if (Date.now() - (_ac.login.lastSeen || 0) > 864e5) fbSet(_acRef(user.uid), { lastSeen: Date.now() }).catch(() => {});
+      } else if (was) { _ac.linked = false; forgetIdentity(); }
+      acRefresh();
+      if (!_ac.login) acMaybeAsk();
+    }, err => { console.warn('Sign-in record not loaded:', err); _ac.loading = false; acRefresh(); });
+  });
+}
+
+async function acSignIn() {
+  if (_ac.busy || !_acAuth) { if (!_acAuth) dbcToast('Sign-in isn\'t loading right now. Refresh and try again.'); return; }
+  _ac.busy = true; _ac.started = true; _ac.asked = false; acRefresh();
+  try {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    await signInWithPopup(_acAuth, provider);
+  } catch (e) {
+    if (!['auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/user-cancelled'].includes(e.code)) {
+      console.warn('Sign-in failed:', e);
+      acModal(`<h3 id="ac-t">Sign-in didn't work</h3><p>${esc(AC_ERRORS[e.code] || 'Please try again. If it keeps happening, tell Kaitlin on Discord.')}</p>
+        <div class="dbc-modal-bts"><button type="button" class="dbc-yes" data-close>OK</button></div>`);
+    }
+  }
+  _ac.busy = false; acRefresh();
+}
+async function acSignOut() {
+  try { await signOut(_acAuth); dbcToast('Signed out'); }
+  catch (e) { console.warn('Sign-out failed:', e); dbcToast('Couldn\'t sign out. Try again.'); }
+}
+window.acSignIn = acSignIn;
+window.acSignOut = acSignOut;
+
+// Make this member the remembered identity everywhere, replacing whoever was typed in before
+function acApplyIdentity(email, discord, newly) {
+  const c = loadIdentityCookie();
+  const same = _profileIdentity && c && normEmail(c.email) === normEmail(email) && c.discord === discord
+    && _profileIdentity.key === pgKey(email, discord) && _profileIdentity.discord === discord;
+  document.querySelectorAll('.remembered-banner').forEach(el => el.remove());
+  if (!same) {
+    _acForgetLocal();
+    saveIdentityCookie(email, discord);
+  }
+  applyIdentityCookieToForms();
+  // Redraw the page for them, but don't wipe a survey that's being filled in
+  if (!same || (newly && !document.getElementById('tab-surveys')?.classList.contains('active'))) refreshActiveTab();
+}
+function _acForgetLocal() {
+  const was = _ac.linked;
+  _ac.linked = false;               // so forgetIdentity clears this browser without signing out
+  try { forgetIdentity(); } finally { _ac.linked = was; }
+}
+
+// ── What members see ──
+function acRefresh() {
+  document.body.classList.toggle('ac-in', _ac.linked);
+  const show = acVisible() || !!_ac.user;
+  document.querySelectorAll('.ac-menu').forEach(b => {
+    b.hidden = !show || _ac.loading;
+    b.textContent = !_ac.user ? 'Sign in with Google' : _ac.linked ? `Sign out (${_ac.login.discord})` : _ac.login ? `Sign out (${_ac.user.email})` : 'Finish signing in';
+    b.onclick = () => { closeMoreMenu(); closeNavSheet(); if (!_ac.user) acSignIn(); else if (_ac.linked || _ac.login) acSignOut(); else acAsk(); };
+  });
+  document.querySelectorAll('.ac-gate').forEach(g => {
+    g.innerHTML = acVisible() && !_ac.user && _acAuth
+      ? `<button type="button" class="ac-btn" onclick="acSignIn()" ${_ac.busy ? 'disabled' : ''}>${_ac.busy ? 'Waiting for Google…' : 'Sign in with Google'}</button><p>Or type your email and Discord username:</p>` : '';
+  });
+  const home = document.getElementById('ac-home');
+  if (home) home.innerHTML = acHomeInner();
+  const sub = document.getElementById('members-sub-signins');
+  if (sub && sub.style.display !== 'none') renderSigninsAdmin();
+}
+function acHomeCard() { return `<div id="ac-home">${acHomeInner()}</div>`; }
+function acHomeInner() {
+  const card = (title, text, btn) => `<div class="ac-card"><div class="tx"><b>${title}</b>${text}</div>${btn}</div>`;
+  if (!_acAuth || _ac.loading || _ac.linked || (!acVisible() && !_ac.started)) return '';
+  if (!_ac.user) return card('You can now sign in with Google', 'The site will know it\'s you on any device, with no more typing your email.', `<button type="button" class="ac-btn" onclick="acSignIn()" ${_ac.busy ? 'disabled' : ''}>${_ac.busy ? 'Waiting for Google…' : 'Sign in with Google'}</button>`);
+  if (!_ac.login) return card('One more step', `You're signed in as ${esc(_ac.user.email)}. Tell us who you are in the club.`, '<button type="button" class="ac-btn" onclick="acAsk()">Finish signing in</button>');
+  if (_ac.login.status === 'declined') return card('We couldn\'t match this account', `${esc(_ac.user.email)} isn't linked to a member. Message Kaitlin on Discord if that's wrong.`, '<button type="button" class="ac-link" onclick="acSignOut()">Use a different account</button>');
+  return card('Kaitlin is checking your sign-in', 'You\'ll be signed in once she approves it. You can keep using the site as usual until then.', '<button type="button" class="ac-link" onclick="acSignOut()">Use a different account</button>');
+}
+
+function acModal(html) {
+  document.querySelectorAll('.ac-modal').forEach(m => m.remove());
+  const wrap = document.createElement('div'), back = document.activeElement;
+  wrap.className = 'dbc-modal ac-modal';
+  wrap.innerHTML = `<div class="dbc-modal-box ac-box" role="dialog" aria-modal="true" aria-labelledby="ac-t">${html}</div>`;
+  const close = () => { document.removeEventListener('keydown', onKey); wrap.remove(); if (back && back.isConnected) back.focus(); };
+  const onKey = e => { if (!wrap.isConnected) { document.removeEventListener('keydown', onKey); return; } if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  wrap.addEventListener('click', e => { if (e.target.closest('[data-close]')) close(); });
+  document.body.appendChild(wrap);
+  (wrap.querySelector('input, .dbc-yes') || wrap).focus();
+  return { el: wrap, close, on: (sel, fn) => { const b = wrap.querySelector(sel); if (b) b.onclick = fn; } };
+}
+
+// Matching needs everyone's records, so wait for them rather than call someone a stranger too soon
+const AC_NEEDS = ['settings', 'books', 'votes', 'archives', 'reviews', 'sresp'];
+function _acDataReady() {
+  return new Promise((res, rej) => {
+    const t0 = Date.now(), look = () => AC_NEEDS.every(k => _homeLoaded.has(k)) ? res() : Date.now() - t0 > 20000 ? rej(new Error('timeout')) : setTimeout(look, 150);
+    look();
+  });
+}
+// The question comes up by itself once. Someone who closes it gets "Finish signing in" on Home.
+async function acMaybeAsk() {
+  try { await _acDataReady(); } catch (e) { return; }
+  if (_ac.asked || !_ac.user || _ac.login || !(acVisible() || _ac.started)) return;
+  if (document.querySelector('.dbc-modal') || (typeof _tour !== 'undefined' && _tour)) return;
+  acAsk();
+}
+async function acAsk() {
+  const user = _ac.user;
+  if (!user) return;
+  _ac.asked = true;
+  try { await _acDataReady(); } catch (e) { dbcToast('The club\'s data is slow to load. Try again in a moment.'); return; }
+  if (_ac.user !== user || _ac.login) return;
+  const idMap = buildIdentityMap(), entry = [...idMap.values()].find(e => idHasEmail(e, normEmail(user.email)));
+  if (entry) acAskIsThisYou(entry, idMap); else acAskWho('');
+}
+window.acAsk = acAsk;
+
+function acMemberFacts(name, idMap) {
+  let votes = 0, reviews = 0;
+  const mine = r => resolveId(r.discord || r.name || '', r.email || '', idMap) === name;
+  getArchives().forEach(a => { if (Object.values(a.votes || {}).some(mine)) votes++; });
+  if (Object.values(getVotes()).some(mine)) votes++;
+  Object.values(getReviews()).forEach(l => (l || []).forEach(r => { if (mine(r)) reviews++; }));
+  return [votes && _bkN(votes, 'vote'), reviews && _bkN(reviews, 'review')].filter(Boolean).join(' and ');
+}
+// Names a person would see as different: "DJ CROUSEMAUS" and "dj crousemaus" count once
+function acOtherNames(entry) { return [...entry.normIds].filter(n => n && n !== normId(entry.displayName) && !n.includes('@')); }
+
+function acAskIsThisYou(entry, idMap) {
+  const others = acOtherNames(entry), facts = acMemberFacts(entry.displayName, idMap);
+  const m = acModal(`<h3 id="ac-t">Is this you?</h3>
+    <div class="ac-who"><b>${esc(entry.displayName)}</b>
+      ${others.length ? `<span>Also seen as: ${others.map(esc).join(', ')}</span>` : ''}
+      ${facts ? `<span>${esc(facts)} so far</span>` : ''}
+      <span>${esc(_ac.user.email)}</span></div>
+    <div id="ac-notewrap" hidden><label for="ac-note">What's wrong?</label><textarea id="ac-note" rows="3" maxlength="500" placeholder="e.g. One of those names isn't mine"></textarea></div>
+    <div id="ac-err" role="alert"></div>
+    <div class="dbc-modal-bts"><button type="button" class="ac-link" data-wrong>That's me, but something's wrong</button><button type="button" class="dbc-no" data-no>No, not me</button><button type="button" class="dbc-yes">Yes, that's me</button></div>`);
+  m.on('[data-wrong]', e => { m.el.querySelector('#ac-notewrap').hidden = false; e.currentTarget.remove(); m.el.querySelector('.dbc-yes').textContent = 'That\'s me, send the note'; m.el.querySelector('#ac-note').focus(); });
+  m.on('[data-no]', () => { m.close(); acAskWho(entry.displayName); });
+  m.on('.dbc-yes', async e => {
+    const btn = e.currentTarget, note = m.el.querySelector('#ac-note').value.trim();
+    btn.disabled = true;
+    const rec = acPickRecord(entry, _ac.user.email);
+    if (await acSaveLogin({ status: 'approved', discord: rec.discord, recEmail: rec.email, linkedAt: Date.now(), ...(note ? { note } : {}) }, m)) {
+      m.close(); dbcToast(note ? 'You\'re signed in. Kaitlin will see your note.' : `You're signed in, ${entry.displayName}`);
+    } else btn.disabled = false;
+  });
+}
+
+// No match, or "that's not me": they say who they are and Kaitlin checks
+function acAskWho(rejected) {
+  const m = acModal(`<h3 id="ac-t">Who are you in the club?</h3>
+    <p>${rejected ? 'Thanks for telling us.' : `We don't have ${esc(_ac.user.email)} on file yet.`} Tell us your Discord username and Kaitlin will get you set up.</p>
+    <label for="ac-discord">Discord username</label><input type="text" id="ac-discord" autocomplete="off" autocapitalize="none" maxlength="60">
+    <label for="ac-note">Anything Kaitlin should know? (optional)</label><textarea id="ac-note" rows="2" maxlength="500" placeholder="e.g. I used a different email before"></textarea>
+    <div id="ac-err" role="alert"></div>
+    <div class="dbc-modal-bts"><button type="button" class="dbc-no" data-close>Not now</button><button type="button" class="dbc-yes">Send to Kaitlin</button></div>`);
+  const send = async claim => {
+    const discord = m.el.querySelector('#ac-discord').value.trim(), note = m.el.querySelector('#ac-note').value.trim(), btn = m.el.querySelector('.dbc-yes');
+    btn.disabled = true;
+    if (await acSaveLogin({ status: 'pending', discord, ...(note ? { note } : {}), ...(claim ? { claim } : {}), ...(rejected ? { rejected } : {}) }, m)) {
+      acModal(`<h3 id="ac-t">Sent to Kaitlin</h3><p>You'll be signed in once she approves it. You can keep using the site as usual until then.</p><div class="dbc-modal-bts"><button type="button" class="dbc-yes" data-close>OK</button></div>`);
+    } else btn.disabled = false;
+  };
+  m.on('.dbc-yes', () => {
+    const discord = m.el.querySelector('#ac-discord').value.trim(), err = m.el.querySelector('#ac-err');
+    if (!discord) { err.innerHTML = '<p>Please add your Discord username.</p>'; return; }
+    if (discord.includes('@')) { err.innerHTML = '<p>That looks like an email. We need your Discord username.</p>'; return; }
+    const near = _memberIdentityEntry(discord, '', buildIdentityMap());
+    if (!near || near.displayName === rejected) { send(''); return; }
+    err.innerHTML = `<div class="ac-who"><b>${esc(near.displayName)}</b><span>We already have a member with this name, under a different email. Is that you?</span></div>`;
+    const bts = m.el.querySelector('.dbc-modal-bts');
+    bts.innerHTML = '<button type="button" class="dbc-no">No, I\'m someone else</button><button type="button" class="dbc-yes">Yes, that\'s me</button>';
+    bts.querySelector('.dbc-no').onclick = () => send('');
+    bts.querySelector('.dbc-yes').onclick = () => send(near.displayName);
+    m.el.querySelector('#ac-discord').oninput = () => { const d = m.el.querySelector('#ac-discord').value, n = m.el.querySelector('#ac-note').value; m.close(); acAskWho(rejected); document.getElementById('ac-discord').value = d; document.getElementById('ac-note').value = n; };
+    bts.querySelector('.dbc-yes').focus();
+  });
+}
+
+async function acSaveLogin(data, m) {
+  const u = _ac.user;
+  if (!u) return false;
+  try {
+    await fbSetFull(_acRef(u.uid), { uid: u.uid, email: normEmail(u.email), createdAt: Date.now(), lastSeen: Date.now(), ...data });
+    return true;
+  } catch (e) {
+    console.warn('Sign-in not saved:', e);
+    const err = m && m.el.querySelector('#ac-err');
+    if (err) err.innerHTML = '<p>That didn\'t save. Check your connection and try again.</p>';
+    return false;
+  }
+}
+
+// Which email + Discord name this member's records live under. Penny's memory and the quarterly card
+// are stored under one exact key, so the email holding those wins, then the Google one.
+function acPickRecord(entry, googleEmail) {
+  const ck = loadIdentityCookie() || {}, cards = getQuarterlyCards(), penny = CACHE.pennyMembers || {}, prog = getReadingProgress();
+  const emails = [...new Set([normEmail(googleEmail), normEmail(ck.email), normEmail(entry.email), ...(entry.emails || [])])]
+    .filter(e => e && (e === normEmail(googleEmail) || idHasEmail(entry, e)));
+  const cardOf = e => Object.values(cards).find(c => c && normEmail(c.email) === e && c.discord);
+  const score = e => (penny[e] ? 4 : 0) + (cardOf(e) ? 4 : 0) + (prog[e] ? 1 : 0);
+  const email = emails.reduce((a, b) => score(b) > score(a) ? b : a);
+  const card = cardOf(email);
+  return { email, discord: (card && card.discord) || entry.displayName };
+}
+
+// ── Admin → Members → Sign-ins ──
+function acWatchLogins() {
+  if (_acWatching) return;
+  _acWatching = true;
+  onSnapshot(query(collection(db, 'club'), where(documentId(), '>=', 'login_'), where(documentId(), '<', 'login`')), snap => {
+    _acLogins = {};
+    snap.forEach(d => { if (/^login_[A-Za-z0-9]+$/.test(d.id)) _acLogins[d.id] = d.data(); });
+    const n = Object.values(_acLogins).filter(l => l.status === 'pending' || (l.note && !l.noteDone)).length;
+    document.querySelectorAll('.ac-count').forEach(c => { c.textContent = n; c.style.display = n ? '' : 'none'; });
+    const sub = document.getElementById('members-sub-signins');
+    if (sub && sub.style.display !== 'none') renderSigninsAdmin();
+  }, err => { console.warn('Sign-ins not loaded:', err); _acWatching = false; });
+}
+function renderSigninsAdmin() {
+  const area = document.getElementById('signins-area');
+  if (!area || (area.contains(document.activeElement) && document.activeElement.tagName === 'SELECT')) return;
+  const idMap = buildIdentityMap(), members = [...idMap.values()].sort((a, b) => a.displayName.localeCompare(b.displayName));
+  const all = Object.entries(_acLogins).map(([id, l]) => ({ id, ...l }));
+  const by = st => all.filter(l => l.status === st).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const day = ts => ts ? new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+  const nameOf = l => resolveId(l.discord || '', l.recEmail || l.email || '', idMap);
+  const pending = by('pending'), ok = by('approved'), no = by('declined');
+  const have = new Set(ok.map(nameOf)), missing = members.filter(e => !have.has(e.displayName));
+  const on = acVisible();
+  const pendingRow = l => {
+    const owner = members.find(e => idHasEmail(e, normEmail(l.email)));
+    const near = _memberIdentityEntry(l.discord, '', idMap);
+    const pick = l.claim || '';
+    return `<div class="ac-row"><strong>${esc(l.discord || 'No name given')}</strong> · ${esc(l.email)}
+      <small>Asked ${esc(day(l.createdAt))}. ${l.claim ? `Says they're the member ${esc(l.claim)}, with a different email.` : l.rejected ? `Said they are not ${esc(l.rejected)}.` : 'Says they\'re new.'}</small>
+      ${owner ? `<small>This email is already on ${esc(owner.displayName)}'s records.</small>` : ''}
+      ${!l.claim && near ? `<small>Their name is very close to ${esc(near.displayName)}. If they're really someone new, the site may mix the two up, so ask them for a different name first.</small>` : ''}
+      ${l.note ? `<small>Their note: ${esc(l.note)}</small>` : ''}
+      <div class="bts"><select id="ac-pick-${esc(l.id)}" aria-label="Who is ${esc(l.discord || l.email)}?"><option value="">New member</option>${members.map(e => `<option${e.displayName === pick ? ' selected' : ''}>${esc(e.displayName)}</option>`).join('')}</select>
+        <button type="button" class="btn btn-primary btn-sm" onclick="acApprove('${esc(l.id)}')">Approve</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="acDecline('${esc(l.id)}')">Decline</button></div></div>`;
+  };
+  area.innerHTML = `<div class="card">
+    <h3 style="font-family:'Playfair Display',serif;font-size:1.1rem;margin-bottom:.35rem;">Google sign-ins</h3>
+    <p style="font-size:.85rem;color:var(--muted);line-height:1.5;margin-bottom:.9rem;">Members with an email you already have go straight in after saying "that's me". Anyone else waits here for you.</p>
+    <div class="ac-row"><strong>Sign-in button: ${on ? 'showing to members' : 'hidden'}</strong>
+      <small>${on ? 'It\'s on Home, My Profile, Quarterly Activity and the menu. Typing an email still works.' : 'Only you can try it, from here. Turn it on when you\'re ready to tell members.'}</small>
+      <div class="bts"><button type="button" class="btn ${on ? 'btn-secondary' : 'btn-primary'} btn-sm" onclick="acToggleVisible()">${on ? 'Hide the button' : 'Show it to members'}</button>
+      ${!_ac.user ? '<button type="button" class="btn btn-secondary btn-sm" onclick="acSignIn()">Try signing in yourself</button>' : `<span style="font-size:.82rem;color:var(--muted);">You're signed in as ${esc(_ac.linked ? _ac.login.discord : _ac.user.email)}</span>${!_ac.linked && !_ac.login && !_ac.loading ? '<button type="button" class="btn btn-secondary btn-sm" onclick="acAsk()">Finish signing in</button>' : ''}`}</div></div>
+    <div id="signins-msg" role="status"></div>
+    ${pending.length ? `<div class="ac-h">Waiting for you (${pending.length})</div>${pending.map(pendingRow).join('')}` : ''}
+    <div class="ac-h">Signed in (${have.size} of ${have.size + missing.length} members)</div>
+    ${ok.length ? ok.map(l => `<div class="ac-row"><strong>${esc(nameOf(l))}</strong> · ${esc(l.email)}<small>Signed in ${esc(day(l.linkedAt || l.createdAt))}${l.lastSeen ? ` · last here ${esc(day(l.lastSeen))}` : ''}</small>
+      ${l.note && !l.noteDone ? `<small>Their note: ${esc(l.note)}</small>` : ''}
+      <div class="bts">${l.note && !l.noteDone ? `<button type="button" class="btn btn-secondary btn-sm" onclick="acNoteDone('${esc(l.id)}')">Mark note as done</button>` : ''}<button type="button" class="btn btn-secondary btn-sm" onclick="acUnlink('${esc(l.id)}')">Wrong person? Unlink</button></div></div>`).join('') : '<p style="font-size:.85rem;color:var(--muted);">Nobody yet.</p>'}
+    <div class="ac-h">Not signed in yet (${missing.length})</div>
+    ${missing.length ? `<div class="ac-row">${missing.map(e => `<div style="padding:.2rem 0;">${esc(e.displayName)} <span style="color:var(--muted);">${esc(e.email || 'no email on file')}</span></div>`).join('')}</div>` : '<p style="font-size:.85rem;color:var(--muted);">Everyone is signed in.</p>'}
+    ${no.length ? `<div class="ac-h">Declined (${no.length})</div>${no.map(l => `<div class="ac-row"><strong>${esc(l.discord || 'No name given')}</strong> · ${esc(l.email)}<div class="bts"><button type="button" class="btn btn-secondary btn-sm" onclick="acUnlink('${esc(l.id)}')">Look at it again</button></div></div>`).join('')}` : ''}
+  </div>`;
+}
+window.renderSigninsAdmin = renderSigninsAdmin;
+
+async function _acAdminDo(fn, okText) {
+  showLoading('Saving…');
+  let ok = false;
+  try { await fn(); ok = true; } catch (e) { console.warn('Sign-in change failed:', e); }
+  hideLoading();
+  if (document.activeElement) document.activeElement.blur();
+  acRefresh();
+  showMsg('signins-msg', ok ? okText : 'That didn\'t save. Check your connection and try again.', ok ? 'ok' : 'err');
+}
+async function acApprove(id) {
+  const l = _acLogins[id], name = document.getElementById('ac-pick-' + id)?.value || '';
+  if (!l) return;
+  const entry = name ? [...buildIdentityMap().values()].find(e => e.displayName === name) : null;
+  if (name && !entry) return;
+  if (!(await dbcConfirm(name ? `Link ${l.email} to ${name}?` : `Add ${l.discord} as a new member?`, name ? `They'll see ${name}'s profile, reading and badges, and everything they do from now on counts as ${name}.` : `They'll sign in with ${l.email}.`, name ? 'Yes, link them' : 'Yes, add them'))) return;
+  await _acAdminDo(async () => {
+    if (!entry) { await fbSet(doc(db, 'club', id), { status: 'approved', recEmail: normEmail(l.email), linkedAt: Date.now(), noteDone: true }); return; }
+    // acPickRecord looks at this browser's remembered member too, but only if it belongs to the same person
+    const rec = acPickRecord(entry, l.email);
+    await runTransaction(db, async tx => {
+      const snap = await tx.get(SETTINGS_REF), aliases = [...((snap.exists() && snap.data().identityAliases) || [])];
+      const ne = normEmail(l.email);
+      if (!idHasEmail(entry, ne)) {
+        const others = aliases.filter(r => normEmail(r.from) !== ne);
+        others.push({ from: ne, to: entry.displayName, ts: Date.now() });
+        tx.set(SETTINGS_REF, { identityAliases: others }, { merge: true });
+      }
+      tx.set(doc(db, 'club', id), { status: 'approved', discord: rec.discord, recEmail: rec.email, linkedAt: Date.now(), noteDone: true }, { merge: true });
+    });
+  }, `✓ ${esc(name || l.discord)} can sign in now.`);
+}
+async function acDecline(id) {
+  const l = _acLogins[id];
+  if (!l || !(await dbcConfirm(`Decline ${l.discord || l.email}?`, 'They\'ll see a message to contact you on Discord. You can change this later.', 'Decline'))) return;
+  await _acAdminDo(() => fbSet(doc(db, 'club', id), { status: 'declined', noteDone: true }), 'Declined.');
+}
+async function acUnlink(id) {
+  const l = _acLogins[id];
+  if (!l) return;
+  if (l.status === 'approved' && !(await dbcConfirm(`Unlink ${l.email}?`, 'They go back to waiting for you, so you can pick the right member. Nothing they\'ve saved is removed.', 'Yes, unlink'))) return;
+  await _acAdminDo(() => fbSet(doc(db, 'club', id), { status: 'pending', claim: '' }), 'Moved to Waiting for you.');
+}
+async function acNoteDone(id) { await _acAdminDo(() => fbSet(doc(db, 'club', id), { noteDone: true }), '✓ Done.'); }
+async function acToggleVisible() {
+  const on = !acVisible();
+  if (on && !(await dbcConfirm('Show the sign-in button to members?', 'It appears on Home, My Profile, Quarterly Activity and the menu. Typing an email still works, so nobody has to use it yet.', 'Show it'))) return;
+  await _acAdminDo(async () => { await fbSet(SETTINGS_REF, { signInVisible: on }); CACHE.settings.signInVisible = on; }, on ? '✓ Members can see the sign-in button.' : '✓ Hidden from members.');
+}
+Object.assign(window, { acApprove, acDecline, acUnlink, acNoteDone, acToggleVisible });
 
 // ════════════════════════════════════════════════════════
 // QUARTERLY ACTIVITIES
@@ -22282,7 +22682,7 @@ function renderHome() {
   if (id) { const idMap = buildIdentityMap(); me = { idMap, key: resolveId(id.discord || '', id.email || '', idMap) }; }
   const left  = homeNowCard(id, me) + homePickCard(id, me, s) + homeReviewsCard();
   const right = homeHelperCard() + (s.pennyVisible ? homePennyCard() : '') + homeLastBookCard() + homeQuarterlyCard(id);
-  el.innerHTML = `<div class="hm-hello"><h2>${greet}${name ? ', ' + esc(name) : ''}</h2><p>Here's what's happening in the club this month.</p>${id ? homeStatsLine() : ''}</div>
+  el.innerHTML = `<div class="hm-hello"><h2>${greet}${name ? ', ' + esc(name) : ''}</h2><p>Here's what's happening in the club this month.</p>${id ? homeStatsLine() : ''}</div>${acHomeCard()}
     <div class="hm-grid"><div class="hm-col">${left}</div><div class="hm-col">${right}</div></div>`;
   homeFitReviews();
 }
@@ -22861,6 +23261,7 @@ _navKey = (history.state && history.state.navKey) || _navNewKey();
 history.replaceState({ navKey: _navKey }, '', location.href);
 startListeners();
 applyIdentityCookieToForms();
+acStart();
 if (document.getElementById('tab-home')?.classList.contains('active')) renderHome();
 setTimeout(() => { if (!homeDataReady()) { _homeForceReady = true; refreshActiveTab(); } }, 8000);
 tryRestoreAdminSession();
