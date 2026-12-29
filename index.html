@@ -1000,6 +1000,9 @@ button.hm-small-book:hover .go,.hm-aboutbtn:hover .lbl{text-decoration:underline
 .hm-aboutbtn .hm-cover,.hm-aboutbtn .rk-cover{transition:transform .15s,box-shadow .15s;}
 .hm-aboutbtn:hover .hm-cover,.hm-aboutbtn:hover .rk-cover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.25);}
 .hm-aboutbtn .lbl{display:block;margin-top:.5rem;font-size:.78rem;font-weight:600;line-height:1.3;color:var(--c-7a5a00-t);}
+.mx-coverbtn > :first-child{transition:transform .15s;}
+.mx-coverbtn:hover > :first-child{transform:translateY(-2px);}
+@media (prefers-reduced-motion:reduce){.mx-coverbtn > :first-child{transition:none;}.mx-coverbtn:hover > :first-child{transform:none;}}
 @media (prefers-reduced-motion:reduce){.hm-aboutbtn .hm-cover,.hm-aboutbtn .rk-cover{transition:none;}.hm-aboutbtn:hover .hm-cover,.hm-aboutbtn:hover .rk-cover{transform:none;}}
 .ab-box{max-width:500px;max-height:86vh;overflow:auto;}
 .ab-top{display:flex;gap:1.1rem;align-items:flex-start;}
@@ -13154,16 +13157,16 @@ function renderMetricsNew() {
   const loved = rated.slice().sort((x, y) => y.avg - x.avg)[0];
   const divisive = rated.slice().sort((x, y) => y.spread - x.spread)[0];
   const shelf = `<div style="display:flex;flex-wrap:wrap;gap:.9rem;margin-top:1.1rem;">${club.map(c => `
-      <div style="width:84px;text-align:center;" title="${esc(c.b.title)}">
+      <button type="button" class="hm-aboutbtn mx-coverbtn" style="width:84px;color:var(--text);" title="${esc(c.b.title)}" data-about="${esc(String(c.b.id))}" aria-label="About this book: ${esc(c.b.title)}" onclick="openAboutBook('${_jsAttr(c.label)}','${_jsAttr(c.b.id)}')">
         ${_mxCover(c.b, 84, 126)}
         <div style="font-size:.7rem;color:var(--soft);margin-top:.3rem;">${esc(_mxShortMonth(c.label))}${c.memberPick ? ' · pick' : ''}</div>
         <div style="font-size:.75rem;">${c.avg ? `<span style="color:var(--gold);font-weight:600;">★ ${c.avg.toFixed(1)}</span>` : '<span style="color:var(--soft);">—</span>'}</div>
-      </div>`).join('')}</div>`;
+      </button>`).join('')}</div>`;
   const highlights = (loved || divisive) ? `<div style="display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1.1rem;">
       ${loved ? `<div style="flex:1;min-width:220px;padding:.7rem .85rem;border:1px solid var(--border);border-radius:8px;font-size:.84rem;"><div style="font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);">Best loved</div><strong>${esc(loved.b.title)}</strong> · ${_mxStars(loved.avg)} <span style="color:var(--soft);font-size:.78rem;">from ${loved.ratings.length} ratings</span></div>` : ''}
       ${divisive && divisive.spread >= 0.8 ? `<div style="flex:1;min-width:220px;padding:.7rem .85rem;border:1px solid var(--border);border-radius:8px;font-size:.84rem;"><div style="font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);">Most divisive</div><strong>${esc(divisive.b.title)}</strong> · ratings ranged from ${Math.min(...divisive.ratings)}★ to ${Math.max(...divisive.ratings)}★</div>` : ''}
     </div>` : '';
-  const yearCard = _mxCard(`The club's year${yl === 'All-Time' ? 's' : ''}`, `Every book the club read ${period}, with its club rating.`,
+  const yearCard = _mxCard(`The club's year${yl === 'All-Time' ? 's' : ''}`, `Every book the club read ${period}, with its club rating. Tap a cover to see more about it.`,
     `<div style="display:flex;flex-wrap:wrap;gap:.6rem;">${_mxTile(club.length, 'books read')}${_mxTile(readGenres.size, 'genres explored')}${_mxTile(reviewCount, 'reviews written')}${_mxTile(everyone.size, 'members took part')}</div>${shelf}${highlights}`);
 
   // 2 — Participation over time
@@ -13230,7 +13233,7 @@ function renderMetricsNew() {
       const q = c.quotes[0];
       const qt = q ? (q.text.length > 180 ? q.text.slice(0, 177).replace(/\s+\S*$/, '') + '…' : q.text) : '';
       return `<div style="display:flex;gap:.75rem;padding:.75rem;border:1px solid var(--border);border-radius:8px;">
-        ${_mxCover(c.b, 56, 84)}
+        <button type="button" class="hm-aboutbtn mx-coverbtn" style="flex:none;align-self:flex-start;" data-about="${esc(String(c.b.id))}" aria-label="About this book: ${esc(c.b.title)}" onclick="openAboutBook('${_jsAttr(c.label)}','${_jsAttr(c.b.id)}')">${_mxCover(c.b, 56, 84)}</button>
         <div style="min-width:0;flex:1;font-size:.8rem;line-height:1.45;">
           <div style="font-family:'Playfair Display',serif;font-size:.95rem;font-weight:600;line-height:1.25;">${esc(c.b.title)}</div>
           <div style="color:var(--soft);font-size:.74rem;">${esc(_mxMonth(c.label))}${c.memberPick ? ' · member pick' : ''}</div>
