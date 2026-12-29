@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sign-in test · Discordecke Book Club</title>
+<style>
+  :root{color-scheme:light}
+  *{box-sizing:border-box}
+  body{margin:0;background:#f7f5f0;color:#1d1a15;font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+  header{background:#111;color:#f0b429;border-bottom:2px solid #f0b429;padding:16px 20px;font-family:Georgia,serif;font-size:1.15rem}
+  main{max-width:520px;margin:0 auto;padding:24px 20px 48px}
+  h1{font:700 1.6rem/1.2 Georgia,serif;margin:0 0 8px}
+  p{margin:0 0 16px}
+  button{font:600 1rem/1.2 inherit;font-family:inherit;min-height:48px;padding:12px 20px;border-radius:8px;border:1px solid #6b6458;background:#fff;color:#1d1a15;cursor:pointer}
+  button.main{background:#f0b429;border-color:#f0b429;width:100%}
+  button:disabled{opacity:.6;cursor:default}
+  button:focus-visible{outline:3px solid #1565c0;outline-offset:2px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  #box{border-left:5px solid #6b6458;background:#fff;padding:14px 16px;margin:20px 0;overflow-wrap:anywhere}
+  #box.good{border-color:#2d7a3a} #box.bad{border-color:#b3341f}
+  #box b{display:block}
+  pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eeebe3;padding:12px;border-radius:8px;font-size:.82rem;margin:0}
+  h2{font-size:1rem;margin:28px 0 8px}
+  small{color:#5c564b;font-size:.85rem}
+</style>
+</head>
+<body>
+<header>Discordecke Book Club</header>
+<main>
+  <h1>Sign-in test</h1>
+  <p>This checks whether Google sign-in works on your device. It doesn't read or change anything on the book club site.</p>
+  <button id="go" class="main" type="button" disabled>Loading…</button>
+  <div id="box" role="status"><b>Not signed in yet</b><span>Tap the button to start.</span></div>
+  <div class="row"><button id="out" type="button" hidden>Sign out</button></div>
+  <h2>Test results</h2>
+  <pre id="report"></pre>
+  <div class="row"><button id="copy" type="button">Copy results</button></div>
+  <p style="margin-top:12px"><small>The results list your browser and what happened. They leave out your name and email.</small></p>
+</main>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+const firebaseConfig = {
+  apiKey: "AIzaSyARdDVksDZ1R7NthYEPfYQs0ugDCsAMvug",
+  authDomain: "discordecke-bookclub.firebaseapp.com",
+  projectId: "discordecke-bookclub",
+  storageBucket: "discordecke-bookclub.firebasestorage.app",
+  messagingSenderId: "1053473422189",
+  appId: "1:1053473422189:web:a096bd9f7b106aa41f3864"
+};
+const $ = id => document.getElementById(id);
+const log = [], KEY = 'dbc_signin_test';
+const note = t => { log.push(`${new Date().toLocaleTimeString()}  ${t}`); report(); };
+function report() {
+  $('report').textContent = [`Browser: ${navigator.userAgent}`, `Came from: ${document.referrer ? new URL(document.referrer).hostname : 'not shared'}`, '', ...log].join('\n');
+}
+function show(kind, title, text) {
+  $('box').className = kind; $('box').innerHTML = '<b></b><span></span>';
+  $('box').children[0].textContent = title; $('box').children[1].textContent = text;
+}
+const WHY = {
+  'auth/operation-not-allowed': 'Google sign-in isn\'t switched on in Firebase yet (Authentication → Sign-in method).',
+  'auth/configuration-not-found': 'Authentication isn\'t set up in Firebase yet. Open Authentication and press Get started.',
+  'auth/unauthorized-domain': `This address isn't on Firebase's list yet. Add ${location.hostname} under Authentication → Settings → Authorized domains.`,
+  'auth/popup-blocked': 'This browser blocked the Google window. Try again, or open this page in Safari or Chrome.',
+  'auth/popup-closed-by-user': 'The Google window closed before sign-in finished. If you didn\'t close it, copy the results below.',
+  'auth/cancelled-popup-request': 'A second Google window was opened. Try once more.',
+  'auth/network-request-failed': 'The connection dropped. Check your internet and try again.',
+  'auth/operation-not-supported-in-this-environment': 'This browser can\'t do Google sign-in here. Try opening this page in Safari or Chrome.',
+};
+report();
+let auth, busy = false, first = true;
+try {
+  auth = getAuth(initializeApp(firebaseConfig));
+  onAuthStateChanged(auth, user => {
+    $('go').disabled = busy; $('go').textContent = user ? 'Sign in again' : 'Sign in with Google'; $('out').hidden = !user;
+    if (first) {
+      let before = false; try { before = localStorage.getItem(KEY) === '1'; } catch (e) {}
+      note(user ? 'PASS: still signed in from last time' : before ? 'FAIL: was signed in before, but this browser forgot' : 'Page opened, not signed in');
+      if (user) show('good', 'It remembered you', `Still signed in as ${user.email}. Both parts of the test passed.`);
+      else if (before) show('bad', 'It didn\'t remember you', 'You signed in here before, but this browser forgot. Please copy the results below.');
+      first = false;
+    }
+  });
+} catch (e) { note('FAIL: page setup, ' + (e.code || e.message)); show('bad', 'The test page didn\'t load', 'Please copy the results below.'); }
+$('go').onclick = async () => {
+  busy = true; $('go').disabled = true; $('go').textContent = 'Waiting for Google…';
+  note('Sign-in started');
+  try {
+    const provider = new GoogleAuthProvider(); provider.setCustomParameters({ prompt: 'select_account' });
+    const { user } = await signInWithPopup(auth, provider);
+    try { localStorage.setItem(KEY, '1'); } catch (e) { note('This browser is blocking saved data'); }
+    note('PASS: signed in' + (user.emailVerified ? '' : ' (email not verified)'));
+    show('good', 'Sign-in worked', `Signed in as ${user.email}. Now close this page completely and open the link again to see if it remembers you.`);
+  } catch (e) {
+    note('FAIL: ' + (e.code || e.message));
+    show('bad', 'Sign-in didn\'t work', WHY[e.code] || 'Please copy the results below.');
+  }
+  busy = false; $('go').disabled = false; $('go').textContent = auth.currentUser ? 'Sign in again' : 'Sign in with Google';
+};
+$('out').onclick = async () => {
+  await signOut(auth); try { localStorage.removeItem(KEY); } catch (e) {}
+  note('Signed out'); show('', 'Signed out', 'Tap the button to try again.');
+};
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('report').textContent); $('copy').textContent = 'Copied'; }
+  catch (e) { const r = document.createRange(); r.selectNodeContents($('report')); getSelection().removeAllRanges(); getSelection().addRange(r); $('copy').textContent = 'Selected. Copy it from here'; }
+  setTimeout(() => $('copy').textContent = 'Copy results', 2500);
+};
+</script>
+</body>
+</html>
