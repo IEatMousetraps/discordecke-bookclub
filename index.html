@@ -216,7 +216,7 @@ main:has(#tab-admin.active){max-width:940px;}
 .ad-find{display:flex;flex-wrap:wrap;gap:.6rem;padding:0 1.25rem .9rem;}
 .ad-find input,.ad-find select{flex:1 1 200px;width:auto;min-width:0;}
 .ad-find select{flex:0 1 210px;}
-#tab-admin input:is([type=search],[type=number],[type=date],[type=datetime-local],[type=url]){min-height:42px;padding:.55rem .8rem;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--ink);font:400 .9rem 'DM Sans',sans-serif;max-width:100%;}
+#tab-admin input:is([type=search],[type=number],[type=date],[type=time],[type=datetime-local],[type=url]){min-height:42px;padding:.55rem .8rem;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--ink);font:400 .9rem 'DM Sans',sans-serif;max-width:100%;}
 #tab-admin input:is([type=date],[type=datetime-local]){width:100%;}
 #tab-admin label{font-size:.85rem;font-weight:600;letter-spacing:0;text-transform:none;color:var(--text);}
 #tab-admin .btn{font-size:.88rem;font-weight:600;letter-spacing:0;min-height:42px;border-radius:6px;}
@@ -273,18 +273,20 @@ main:has(#tab-admin.active){max-width:940px;}
 @media(max-width:520px){.grid2{grid-template-columns:1fr;}.grid3{grid-template-columns:1fr 1fr;}.bar-row{grid-template-columns:110px 1fr minmax(40px,auto);gap:.5rem;}}
 /* receipt download checkbox */
 .receipt-check{display:flex;align-items:center;gap:.5rem;margin-bottom:.75rem;font-size:.85rem;color:var(--soft);cursor:pointer;user-select:none;}
-/* meeting countdown banner */
-#meeting-banner{background:linear-gradient(135deg,#1a1a1a,#2a2000);border-bottom:2px solid var(--gold);padding:.65rem 1.5rem;text-align:center;position:relative;z-index:2;}
-#meeting-banner .mb-inner{display:flex;align-items:center;justify-content:center;gap:1.25rem;flex-wrap:wrap;}
-#meeting-banner .mb-label{font-size:.7rem;letter-spacing:.18em;text-transform:uppercase;color:rgba(255,255,255,.45);}
-#meeting-banner .mb-title{font-family:'Playfair Display',serif;font-size:.95rem;color:#fff;font-style:italic;}
-#meeting-banner .mb-countdown{display:flex;gap:.5rem;align-items:center;}
-#meeting-banner .mb-unit{text-align:center;background:rgba(240,180,41,.12);border:1px solid rgba(240,180,41,.3);border-radius:5px;padding:.25rem .55rem;}
-#meeting-banner .mb-num{font-family:'Playfair Display',serif;font-size:1.15rem;font-weight:700;color:var(--gold);line-height:1;}
-#meeting-banner .mb-ulab{font-size:.55rem;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.4);margin-top:.1rem;}
-#meeting-banner .mb-link{font-size:.78rem;color:var(--gold);text-decoration:none;border:1px solid rgba(240,180,41,.4);padding:.2rem .65rem;border-radius:20px;transition:all .2s;}
-#meeting-banner .mb-link:hover{background:var(--gold);color:#111;}
-#meeting-banner .mb-past{font-size:.8rem;color:rgba(255,255,255,.5);font-style:italic;}
+/* Next meeting: slim line on every page but Home, only in the last week (Home has its own card, .mt-card) */
+#meeting-banner{background:var(--tint-gold);border-bottom:1px solid var(--tint-gold-line);color:var(--tint-gold-ink);padding:.55rem max(1rem, calc((100% - 1060px) / 2 + 1rem));position:relative;z-index:2;font-size:.92rem;line-height:1.4;}
+#meeting-banner .mb-inner{display:flex;align-items:center;gap:.3rem .85rem;}
+#meeting-banner .mb-date{flex:none;background:var(--black);color:var(--gold);border-radius:6px;padding:.2rem .6rem;font-size:.82rem;font-weight:700;white-space:nowrap;}
+#meeting-banner .mb-tx{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:0 .85rem;overflow-wrap:anywhere;}
+#meeting-banner .mb-tx b{color:var(--strong);}
+#meeting-banner .mb-rel{margin-left:auto;font-weight:600;}
+#meeting-banner a{flex:none;color:var(--link);font-weight:700;text-underline-offset:3px;padding:.55rem 0;}
+@media (max-width:700px){
+  #meeting-banner .mb-tx{gap:0 .6rem;font-size:.85rem;}
+  #meeting-banner .mb-tx b{flex:0 0 100%;font-size:.9rem;}
+  #meeting-banner .mb-rel{margin-left:0;}
+  #meeting-banner .mb-wide{display:none;}
+}
 /* progress tracker */
 .progress-btn{display:inline-flex;align-items:center;gap:.4rem;padding:.45rem 1rem;border-radius:20px;border:1.5px solid var(--border);background:var(--cream);cursor:pointer;font-size:.8rem;font-family:'DM Sans',sans-serif;transition:all .2s;font-weight:500;}
 .progress-btn.active-notstarted{border-color:var(--c-9e9e9e-l);background:var(--c-f5f5f5-b);color:var(--c-555555-t);}
@@ -960,6 +962,29 @@ body.on-home main{max-width:1060px;}
 body.on-home #meeting-banner{display:none !important;}
 .hm-hello h2{font-family:'Playfair Display',serif;font-size:1.8rem;color:var(--strong);line-height:1.2;}
 .hm-hello p{color:var(--soft);margin-top:.25rem;font-size:.92rem;}
+/* Next meeting card, beside the greeting */
+.hm-top{display:flex;gap:1.25rem;align-items:stretch;}
+.hm-top .hm-hello{flex:1 1 0;min-width:0;}
+#hm-meeting{flex:0 0 450px;display:flex;}
+#hm-meeting:empty{display:none;}
+.mt-card{flex:1;min-width:0;display:flex;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;color:var(--text);}
+.mt-date{flex:none;width:96px;background:var(--black);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:.8rem .4rem;font-size:.8rem;}
+.mt-date .mo{font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);}
+.mt-date .dy{font-family:'Playfair Display',serif;font-weight:700;font-size:2.6rem;line-height:1.15;}
+.mt-tx{flex:1;min-width:0;padding:.85rem 1.1rem;display:flex;flex-direction:column;justify-content:center;overflow-wrap:anywhere;}
+.mt-tx .k{font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);}
+.mt-tx h3{font-family:'Playfair Display',serif;font-size:1.25rem;line-height:1.25;color:var(--strong);margin-top:.15rem;}
+.mt-tx p{font-size:.9rem;line-height:1.45;color:var(--text-2);margin-top:.2rem;}
+.mt-tx a{align-self:flex-start;color:var(--link);font-size:.9rem;font-weight:700;text-underline-offset:3px;padding:.5rem 0 .3rem;}
+.mt-card.today{background:var(--tint-gold);border-color:var(--tint-gold-line);}
+.mt-card.today .mt-date{background:var(--gold);color:var(--black);}
+.mt-card.today .mt-date .mo{color:var(--black);}
+.mt-card.today .k,.mt-card.today p{color:var(--tint-gold-ink);}
+@media (max-width:900px){
+  .hm-top{flex-direction:column;gap:1rem;}
+  .hm-top .hm-hello{flex:none;}
+  #hm-meeting{flex:none;}
+}
 .hm-grid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:1.25rem;margin-top:1.25rem;align-items:start;}
 .hm-card{background:var(--c-ffffff-b);border:1px solid var(--border);border-radius:14px;padding:1.25rem;margin-bottom:1.25rem;}
 .hm-lbl{font-size:.68rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin-bottom:.6rem;}
@@ -968,7 +993,6 @@ body.on-home #meeting-banner{display:none !important;}
 .hm-book-cover{grid-row:1 / span 2;}
 .hm-book-info{grid-column:2;}
 .hm-book-body{grid-column:2;}
-.hm-meet-wrap{margin-left:calc(96px + 1.25rem);}
 .hm-qhead{display:flex;align-items:center;gap:.5rem;font-weight:700;font-size:.95rem;color:var(--strong);margin-bottom:.8rem;}
 .hm-qrow{display:flex;gap:1rem;align-items:center;}
 .hm-penny-top{display:flex;align-items:center;gap:.8rem;}
@@ -997,10 +1021,6 @@ header .logo-wrap:focus-visible{outline:2px solid var(--gold);outline-offset:4px
 .hm-t{font-weight:600;font-size:.92rem;}
 .hm-d{font-size:.78rem;color:var(--soft);margin-top:.1rem;}
 .hm-act{margin-left:auto;background:var(--gold);color:var(--black);border:none;font:700 .8rem 'DM Sans',sans-serif;padding:.55rem .9rem;border-radius:8px;cursor:pointer;white-space:nowrap;min-height:40px;}
-.hm-meet{display:flex;align-items:center;gap:.75rem;margin-top:1rem;padding-top:.9rem;border-top:1px solid var(--cream);flex-wrap:wrap;}
-.hm-meet > svg.ic{flex:none;}
-.hm-meet > div{flex:1;min-width:180px;}
-.hm-dark{background:var(--black);color:#fff;border:none;font:600 .82rem 'DM Sans',sans-serif;padding:.65rem 1rem;border-radius:8px;cursor:pointer;text-decoration:none;margin-left:auto;}
 .hm-row{display:flex;align-items:center;gap:.75rem;padding:.7rem 0;border-bottom:1px solid var(--c-f0ede6-l);}
 .hm-row:last-child{border-bottom:none;padding-bottom:0;}
 .hm-when{margin-left:auto;font-size:.78rem;color:var(--soft);font-weight:600;white-space:nowrap;}
@@ -1107,7 +1127,6 @@ button.hm-small-book:hover .go,.hm-aboutbtn:hover .lbl{text-decoration:underline
   .hm-book{grid-template-columns:70px minmax(0,1fr);column-gap:.9rem;}
   .hm-book-cover{grid-row:1;}
   .hm-book-body{grid-column:1 / -1;}
-  .hm-meet-wrap{margin-left:0;}
   .hm-seg{display:none;}
   .hm-status{display:block;}
 }
@@ -1597,7 +1616,7 @@ body:not(.ad-show) .ad-only{display:none !important;}
 [data-theme=dark] input::placeholder,[data-theme=dark] textarea::placeholder{color:#8d8677;}
 [data-theme=dark] .dbc-modal-box,[data-theme=dark] .nav-more-menu,[data-theme=dark] .ns-panel{outline:1px solid var(--line);}
 [data-theme=dark] .hm-penny,[data-theme=dark] .pf-penny,[data-theme=dark] .pf-helper{outline:1px solid var(--line);}
-[data-theme=dark] input[type=number],[data-theme=dark] input[type=url],[data-theme=dark] input[type=date],[data-theme=dark] input[type=datetime-local],[data-theme=dark] input:not([type]){background:var(--card);color:var(--ink);}
+[data-theme=dark] input[type=number],[data-theme=dark] input[type=url],[data-theme=dark] input[type=date],[data-theme=dark] input[type=datetime-local],[data-theme=dark] input[type=time],[data-theme=dark] input:not([type]){background:var(--card);color:var(--ink);}
 #s-pages{font:.9rem 'DM Sans',sans-serif;width:100%;padding:.7rem 1rem;border:1px solid var(--border);border-radius:4px;background:var(--card);color:var(--ink);}
 .th-pick{padding:.7rem .75rem .5rem;}
 .nav-sheet .th-pick{padding:.9rem .25rem .6rem;}
@@ -2002,17 +2021,8 @@ button.bd-row:hover b{text-decoration:underline;}
   </div>
 </nav>
 
-<!-- ══════════════ MEETING COUNTDOWN BANNER ══════════════ -->
-<div id="meeting-banner" style="display:none;">
-  <div class="mb-inner">
-    <div>
-      <div class="mb-label">Next Meeting</div>
-      <div class="mb-title" id="mb-title-text">Book Club Meeting</div>
-    </div>
-    <div class="mb-countdown" id="mb-countdown"></div>
-    <a class="mb-link" id="mb-discord-link" href="#" target="_blank" style="display:none;">Join Discord →</a>
-  </div>
-</div>
+<!-- ══════════════ NEXT MEETING LINE ══════════════ -->
+<div id="meeting-banner" role="region" aria-label="Next meeting" style="display:none;"></div>
 
 <nav id="mobile-tabbar" aria-label="Main">
   <button data-tab="home" class="active" onclick="homeGo('home')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/></svg>Home</button>
@@ -2796,18 +2806,21 @@ button.bd-row:hover b{text-decoration:underline;}
 <button class="btn btn-primary btn-sm" onclick="addWhatsNew()">Add</button>
 <div id="wn-msg"></div>
 </div></details>
-<details class="card ad-fold"><summary><span class="t"><b>Meeting countdown</b><small id="ad-meet-sub"></small></span></summary><div class="ad-body">
+<details class="card ad-fold"><summary><span class="t"><b>Next meeting</b><small id="ad-meet-sub"></small></span></summary><div class="ad-body">
 <div class="grid2">
-        <div class="f-group"><label>Meeting Title</label><input type="text" id="meeting-title-input" placeholder="e.g. April Book Club Meeting"></div>
-        <div class="f-group"><label>Meeting Date &amp; Time</label><input type="datetime-local" id="meeting-datetime-input"></div>
+        <div class="f-group"><label for="meeting-title-input">Meeting title</label><input type="text" id="meeting-title-input" placeholder="e.g. April Book Club Meeting"></div>
+        <div class="f-group"><label for="meeting-where-input">Where (optional)</label><input type="text" id="meeting-where-input" placeholder="e.g. In person, or a venue name"></div>
+        <div class="f-group"><label for="meeting-date-input">Date</label><input type="date" id="meeting-date-input"></div>
+        <div class="f-group"><label for="meeting-time-input">Time</label><div style="display:flex;gap:.5rem;align-items:center;"><input type="time" id="meeting-time-input" style="flex:1;min-width:0;"><button type="button" class="btn btn-secondary btn-sm" style="flex:none;" onclick="document.getElementById('meeting-time-input').value=''">Clear time</button></div><p class="ad-hint" style="margin-bottom:0;">Leave this blank if you don't know yet. Members see "Time TBD".</p></div>
       </div>
       <div class="f-group" style="max-width:400px;">
-        <label>Discord Event Link (optional)</label><input type="text" id="meeting-link-input" placeholder="https://discord.gg/...">
+        <label for="meeting-link-input">Discord event link (optional)</label><input type="text" id="meeting-link-input" placeholder="https://discord.gg/...">
       </div>
       <div style="display:flex;gap:.75rem;flex-wrap:wrap;margin-top:.5rem;">
-        <button class="btn btn-primary" onclick="saveMeetingInfo()">Save &amp; Show Banner</button>
-        <button class="btn btn-secondary" onclick="clearMeetingInfo()">Hide Banner</button>
+        <button class="btn btn-primary" onclick="saveMeetingInfo()">Save and show</button>
+        <button class="btn btn-secondary" onclick="clearMeetingInfo()">Hide</button>
       </div>
+      <p class="ad-hint">Home shows it right away. The other pages show a slim line for the last week. It all goes away by itself the day after the meeting.</p>
       <div id="meeting-admin-msg"></div>
 </div></details>
 </div>
@@ -3091,6 +3104,7 @@ function startListeners() {
   onSnapshot(MEETING_REF, snap => {
     CACHE.meetingInfo = snap.exists() ? snap.data() : {}; _homeLoaded.add('meeting');
     renderMeetingBanner();
+    adFillMeeting();
     if (document.getElementById('tab-home')?.classList.contains('active')) refreshActiveTab();
   });
   onSnapshot(BADGE_CONFIG_REF, snap => {
@@ -7020,13 +7034,7 @@ function renderAdmin() {
   const bg1 = document.getElementById('bonus-genre'), bg2 = document.getElementById('bonus-genre2');
   if (!bg1.options.length) bg1.innerHTML = genreOptionsHtml('Main genre');
   if (!bg2.options.length) bg2.innerHTML = genreOptionsHtml('Second genre');
-  // Meeting boxes: only when the saved value changed, so a live update can't undo typing
-  const mi = getMeetingInfo();
-  [['meeting-title-input', mi.title], ['meeting-datetime-input', mi.datetime], ['meeting-link-input', mi.discordLink]].forEach(([id, v]) => {
-    const el = document.getElementById(id);
-    if (v && el.dataset.saved !== v) { el.value = v; el.dataset.saved = v; }
-  });
-  _adText('ad-meet-sub', mi.active ? `On${mi.datetime ? `, for ${new Date(mi.datetime).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : ''}` : 'Off');
+  adFillMeeting();
   ['suggestionsOpen', 'votingOpen', 'resultsVisible'].forEach(k => adSwitch(k, s[k]));
   _adText('ad-home-says', adHomeSays(s));
   const note = String(s.nextBookNote || '').trim();
@@ -8652,61 +8660,89 @@ async function saveRenameAndSplit() {
 window.saveRenameAndSplit = saveRenameAndSplit;
 
 // ════════════════════════════════════════════════════════
-// MEETING COUNTDOWN BANNER
+// NEXT MEETING (card on Home, slim line on the other pages in the last week)
 // ════════════════════════════════════════════════════════
-let _countdownInterval = null;
-
-function renderMeetingBanner() {
+// Saved as { title, where, datetime: 'YYYY-MM-DDTHH:MM', timeTBD, discordLink, active }.
+// With no time set, timeTBD is true and datetime holds 23:59 so the date still reads correctly.
+const MEETING_LINE_DAYS = 7;
+function meetingView() {
   const info = getMeetingInfo();
-  const banner = document.getElementById('meeting-banner');
-  if (!info || !info.datetime || !info.active) {
-    banner.style.display = 'none';
-    if (_countdownInterval) { clearInterval(_countdownInterval); _countdownInterval = null; }
-    return;
-  }
-  banner.style.display = '';
-  document.getElementById('mb-title-text').textContent = info.title || 'Book Club Meeting';
-  const linkEl = document.getElementById('mb-discord-link');
-  if (info.discordLink) { linkEl.href = info.discordLink; linkEl.style.display = ''; }
-  else { linkEl.style.display = 'none'; }
-
-  function tick() {
-    const target = new Date(info.datetime).getTime();
-    const now = Date.now();
-    const diff = target - now;
-    const cd = document.getElementById('mb-countdown');
-    if (diff <= 0) {
-      cd.innerHTML = `<span class="mb-past">Meeting time has passed — see you there! 🎉</span>`;
-      if (_countdownInterval) { clearInterval(_countdownInterval); _countdownInterval = null; }
-      return;
-    }
-    const d = Math.floor(diff / 86400000);
-    const h = Math.floor((diff % 86400000) / 3600000);
-    const m = Math.floor((diff % 3600000) / 60000);
-    const s = Math.floor((diff % 60000) / 1000);
-    const unit = (n, l) => `<div class="mb-unit"><div class="mb-num">${String(n).padStart(2,'0')}</div><div class="mb-ulab">${l}</div></div>`;
-    cd.innerHTML = unit(d,'days') + unit(h,'hrs') + unit(m,'min') + unit(s,'sec');
-  }
-  tick();
-  if (_countdownInterval) clearInterval(_countdownInterval);
-  _countdownInterval = setInterval(tick, 1000);
+  if (!info || !info.active || !info.datetime) return null;
+  const d = new Date(info.datetime);
+  if (isNaN(d.getTime())) return null;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const day = new Date(d); day.setHours(0, 0, 0, 0);
+  const days = Math.round((day - today) / 864e5);
+  if (days < 0) return null; // gone the day after
+  const f = opts => d.toLocaleDateString('en-US', opts);
+  const weekday = f({ weekday: 'long' });
+  const time = info.timeTBD ? 'Time TBD' : d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return {
+    days, weekday, time,
+    title: info.title || 'Book Club Meeting',
+    where: String(info.where || '').trim(),
+    month: f({ month: 'short' }), date: d.getDate(),
+    short: f({ weekday: 'short', month: 'short', day: 'numeric' }),
+    rel: days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days < 7 ? `This ${weekday}` : `In ${days} days`,
+    link: /^https?:\/\//i.test(info.discordLink || '') ? info.discordLink : ''
+  };
 }
+function meetingLinkHtml(v) { return v.link ? `<a href="${esc(v.link)}" target="_blank" rel="noopener">Details<span class="mb-wide"> in Discord</span></a>` : ''; }
+function homeMeetingCard() {
+  const v = meetingView();
+  if (!v) return '';
+  return `<section class="mt-card${v.days === 0 ? ' today' : ''}" aria-label="Next meeting">
+    <div class="mt-date"><span class="mo">${esc(v.month)}</span><span class="dy">${v.date}</span><span>${esc(v.weekday)}</span></div>
+    <div class="mt-tx"><div class="k">Next meeting · ${esc(v.rel)}</div><h3>${esc(v.title)}</h3><p>${esc(v.time)}${v.where ? ' · ' + esc(v.where) : ''}</p>${meetingLinkHtml(v)}</div>
+  </section>`;
+}
+function renderMeetingBanner() {
+  const v = meetingView();
+  const line = document.getElementById('meeting-banner');
+  const show = !!v && v.days <= MEETING_LINE_DAYS;
+  const html = show ? `<div class="mb-inner"><span class="mb-date">${esc(v.short)}</span><div class="mb-tx"><b>${esc(v.title)}</b><span>${esc(v.time)}${v.where ? `<span class="mb-wide"> · ${esc(v.where)}</span>` : ''}</span><span class="mb-rel">${esc(v.rel)}</span></div>${meetingLinkHtml(v)}</div>` : '';
+  if (line.dataset.html !== html) { line.innerHTML = html; line.dataset.html = html; }
+  line.style.display = show ? '' : 'none';
+  const slot = document.getElementById('hm-meeting');
+  if (slot) { const card = homeMeetingCard(); if (slot.dataset.html !== card) { slot.innerHTML = card; slot.dataset.html = card; } }
+}
+// Keeps "Tomorrow" and "Today" right on a page that's left open
+setInterval(renderMeetingBanner, 60000);
 
+function adFillMeeting() {
+  // Meeting boxes: only when the saved value changed, so a live update can't undo typing
+  const mi = getMeetingInfo();
+  const [miDate, miTime] = String(mi.datetime || '').split('T');
+  [['meeting-title-input', mi.title], ['meeting-where-input', mi.where], ['meeting-date-input', miDate], ['meeting-time-input', mi.timeTBD ? '' : miTime], ['meeting-link-input', mi.discordLink]].forEach(([id, val]) => {
+    const el = document.getElementById(id), v = val || '';
+    if (el.dataset.saved !== v) { el.value = v; el.dataset.saved = v; }
+  });
+  _adText('ad-meet-sub', adMeetingSub(mi));
+}
+function adMeetingSub(mi) {
+  if (!mi.active || !mi.datetime) return 'Off';
+  const d = new Date(mi.datetime);
+  const when = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ', ' + (mi.timeTBD ? 'time TBD' : d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }));
+  return meetingView() ? `On, for ${when}` : `Over (${when}). Members don't see it`;
+}
 async function saveMeetingInfo() {
-  const title    = document.getElementById('meeting-title-input').value.trim();
-  const datetime = document.getElementById('meeting-datetime-input').value;
-  const link     = document.getElementById('meeting-link-input').value.trim();
-  if (!datetime) { showMsg('meeting-admin-msg', 'Please set a date and time.', 'err'); return; }
+  const val = id => document.getElementById(id).value.trim();
+  const date = val('meeting-date-input'), timeEl = document.getElementById('meeting-time-input'), time = timeEl.value;
+  let link = val('meeting-link-input');
+  if (!date) { showMsg('meeting-admin-msg', 'Please set a date.', 'err'); return; }
+  // A half-typed time reads as blank, so don't quietly save it as TBD
+  if (timeEl.validity && timeEl.validity.badInput) { showMsg('meeting-admin-msg', 'That time isn\'t finished. Fill it in, or press Clear time for TBD.', 'err'); return; }
+  if (link && !/^https?:\/\//i.test(link)) link = 'https://' + link;
   showLoading('Saving…');
-  await fbSet(MEETING_REF, { title: title || 'Book Club Meeting', datetime, discordLink: link, active: true });
+  await fbSet(MEETING_REF, { title: val('meeting-title-input') || 'Book Club Meeting', where: val('meeting-where-input'), datetime: `${date}T${time || '23:59'}`, timeTBD: !time, discordLink: link, active: true });
   hideLoading();
-  showMsg('meeting-admin-msg', '✓ Banner saved and visible to all members.', 'ok');
+  showMsg('meeting-admin-msg', time ? '✓ Saved. Members can see it on Home.' : '✓ Saved with the time as TBD. Members can see it on Home.', 'ok');
 }
 async function clearMeetingInfo() {
   showLoading('Hiding…');
   await fbSet(MEETING_REF, { active: false });
   hideLoading();
-  showMsg('meeting-admin-msg', '✓ Banner hidden.', 'ok');
+  showMsg('meeting-admin-msg', '✓ Hidden from members.', 'ok');
 }
 window.saveMeetingInfo = saveMeetingInfo;
 window.clearMeetingInfo = clearMeetingInfo;
@@ -22512,7 +22548,7 @@ function renderHome() {
   if (id) { const idMap = buildIdentityMap(); me = { idMap, key: resolveId(id.discord || '', id.email || '', idMap) }; }
   const left  = homeNowCard(id, me) + homePickCard(id, me, s) + homeReviewsCard();
   const right = homeHelperCard() + homePennyCard() + homeLastBookCard() + homeQuarterlyCard(id);
-  el.innerHTML = `<div class="hm-hello"><h2>${greet}${name ? ', ' + esc(name) : ''}</h2><p>Here's what's happening in the club this month.</p>${id ? homeStatsLine() : ''}</div>${acHomeCard()}
+  el.innerHTML = `<div class="hm-top"><div class="hm-hello"><h2>${greet}${name ? ', ' + esc(name) : ''}</h2><p>Here's what's happening in the club this month.</p>${id ? homeStatsLine() : ''}</div><div id="hm-meeting">${homeMeetingCard()}</div></div>${acHomeCard()}
     <div class="hm-grid"><div class="hm-col">${left}</div><div class="hm-col">${right}</div></div>`;
   homeFitReviews();
 }
@@ -22549,32 +22585,12 @@ let _hmFitTimer = null;
 window.addEventListener('resize', () => { clearTimeout(_hmFitTimer); _hmFitTimer = setTimeout(homeFitReviews, 150); });
 window.renderHome = renderHome;
 
-function homeMeetingHtml() {
-  const info = getMeetingInfo();
-  if (!info || !info.active || !info.datetime) return '';
-  const d = new Date(info.datetime);
-  if (isNaN(d.getTime())) return '';
-  const when = d.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const day = new Date(d); day.setHours(0, 0, 0, 0);
-  const days = Math.round((day - today) / 864e5);
-  const rel = d.getTime() < Date.now() ? 'Meeting time has passed. See you there!'
-            : days <= 0 ? 'Today' : days === 1 ? 'Tomorrow' : `${days} days away`;
-  return `<div class="hm-meet">
-    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--c-7a5a00-t)"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>
-    <div><div class="hm-t">${esc(info.title || 'Book Club Meeting')} · ${esc(when)}</div><div class="hm-d">${esc(rel)}</div></div>
-    ${info.discordLink ? `<a class="hm-dark" href="${esc(info.discordLink)}" target="_blank" rel="noopener">Join on Discord</a>` : ''}
-  </div>`;
-}
-
 function homeNowCard(id, me) {
   const a = homeCurrentArchive();
   const books = homeWinners(a);
   if (!a || !books.length) {
-    const meet = homeMeetingHtml();
     const upNext = homeUpNextHtml(a, id);
-    if (!meet && !upNext) return '';
-    return `<div class="hm-card o-now">${meet ? `<div class="hm-lbl">Next meeting</div>${meet}` : ''}${upNext}</div>`;
+    return upNext ? `<div class="hm-card o-now">${upNext}</div>` : '';
   }
   const isDual = books.length > 1;
   const progress = id ? progressForMember(id.discord, id.email, null, id.key) : {};
@@ -22608,8 +22624,7 @@ function homeNowCard(id, me) {
       <div class="hm-book-body">${body}</div>
     </div>`;
   }).join('');
-  const meet = homeMeetingHtml();
-  return `<div class="hm-card o-now">${blocks}${homeUpNextHtml(a, id)}${meet ? `<div class="hm-meet-wrap">${meet}</div>` : ''}</div>`;
+  return `<div class="hm-card o-now">${blocks}${homeUpNextHtml(a, id)}</div>`;
 }
 
 // Next month's book, once it's archived but before its month starts. Members who are done with
