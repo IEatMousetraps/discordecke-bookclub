@@ -218,12 +218,16 @@ main:has(#tab-admin.active){max-width:940px;}
 .ad-find select{flex:0 1 210px;}
 #tab-admin input:is([type=search],[type=number],[type=date],[type=time],[type=datetime-local],[type=url]){min-height:42px;padding:.55rem .8rem;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--ink);font:400 .9rem 'DM Sans',sans-serif;max-width:100%;}
 #tab-admin input:is([type=date],[type=datetime-local]){width:100%;}
-#tab-admin label{font-size:.85rem;font-weight:600;letter-spacing:0;text-transform:none;color:var(--text);}
-#tab-admin .btn{font-size:.88rem;font-weight:600;letter-spacing:0;min-height:42px;border-radius:6px;}
-#tab-admin .btn-sm{font-size:.84rem;padding:.4rem .85rem;min-height:38px;}
+#tab-admin label:not(:where(.qa-pv *)){font-size:.85rem;font-weight:600;letter-spacing:0;text-transform:none;color:var(--text);}
+#tab-admin .btn:not(:where(.qa-pv *)){font-size:.88rem;font-weight:600;letter-spacing:0;min-height:42px;border-radius:6px;}
+#tab-admin .btn-sm:not(:where(.qa-pv *)){font-size:.84rem;padding:.4rem .85rem;min-height:38px;}
 #tab-admin .btn-danger{color:var(--red);border:1px solid var(--red);}
 #tab-admin .btn-danger:hover{background:var(--red-bg);color:#fff;}
 .ad-btns{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin-top:.8rem;}
+.qa-pv{margin:0 auto 1.5rem;max-width:742px;padding:1rem;border:1px solid var(--line);border-radius:12px;}
+.qa-pv[hidden]{display:none;}
+.qa-pv-note{margin-bottom:1.25rem;}
+@media(max-width:760px){.qa-pv{margin-left:-1rem;margin-right:-1rem;border-width:1px 0;border-radius:0;}}
 .ad-hint{font-size:.84rem;color:var(--muted);line-height:1.5;margin:.5rem 0;}
 .ad-h4{font:600 .95rem 'DM Sans',sans-serif;color:var(--text);margin:1.3rem 0 .4rem;}
 .ad-note{margin-top:.6rem;padding:.7rem .9rem;border-radius:8px;background:var(--surface-3);font-size:.9rem;color:var(--text);}
@@ -19893,14 +19897,19 @@ async function saveHistoricalBook(index, uid) {
   }
 }
 window.saveHistoricalBook = saveHistoricalBook;
+// The page heading for each kind of quarter (also used by the admin draft preview)
+function qaTabHead(mode) {
+  return mode === 'passport'
+    ? { title: '🗺️ Quarterly Passport', desc: 'Collect stamps by reading books that match each category.' }
+    : { title: '🎯 Bingo Challenge', desc: 'Complete rows, columns, or diagonals for prize drawing entries.' };
+}
 function renderQuarterlyTab() {
   const cfg = getQuarterlyConfig();
   const titleEl = document.getElementById('quarterly-tab-title');
   const descEl  = document.getElementById('quarterly-tab-desc');
-  if (titleEl) titleEl.textContent = cfg.mode === 'passport' ? '🗺️ Quarterly Passport' : '🎯 Bingo Challenge';
-  if (descEl)  descEl.textContent  = cfg.mode === 'passport'
-    ? 'Collect stamps by reading books that match each category.'
-    : 'Complete rows, columns, or diagonals for prize drawing entries.';
+  const head = qaTabHead(cfg.mode);
+  if (titleEl) titleEl.textContent = head.title;
+  if (descEl)  descEl.textContent  = head.desc;
 
   // Auto-load from cookie if identity not yet set
   if (!_qaIdentity) {
@@ -20935,8 +20944,9 @@ function renderQuarterlyAdmin() {
   } else if (sec === 'next') {
     const draft = getQuarterlyDraft(), dm = draft.mode || 'bingo', waiting = Object.keys(cards).length;
     html = `<div class="card ad-card"><h3>${esc(draft.quarterName || 'Next quarter')}</h3><p class="ad-sub">Draft ${modeName(dm)}. Only admins can see it.</p>
-        <div class="ad-btns" style="margin-top:0;"><button class="btn btn-secondary btn-sm" onclick="qaAdminPreviewDraft()">Preview</button><button class="btn btn-secondary btn-sm" onclick="qaAdminToggleDraftMode()">Switch to ${modeName(dm === 'bingo' ? 'passport' : 'bingo')}</button></div>
+        <div class="ad-btns" style="margin-top:0;"><button class="btn btn-secondary btn-sm" id="qa-pv-btn" aria-expanded="${_qaPvOpen}" aria-controls="qa-draft-preview" onclick="qaAdminPreviewDraft()">${_qaPvOpen ? 'Hide preview' : 'Preview'}</button><button class="btn btn-secondary btn-sm" onclick="qaAdminToggleDraftMode()">Switch to ${modeName(dm === 'bingo' ? 'passport' : 'bingo')}</button></div>
         <div id="qa-draft-mode-msg" role="status"></div></div>
+      <div class="qa-pv" id="qa-draft-preview"${_qaPvOpen ? '' : ' hidden'}></div>
       ${adFold('qd-meta', 'Name and dates', draft.quarterName ? 'Used when it goes live' : 'Not filled in yet', `<div class="f-group"><label for="qa-draft-name">Name</label><input type="text" id="qa-draft-name" value="${esc(draft.quarterName || '')}" placeholder="e.g. Q2 2027 Bingo"></div>
         <div class="grid2"><div class="f-group"><label for="qa-draft-start">Start date</label><input type="date" id="qa-draft-start" value="${esc(draft.startDate || '')}"></div><div class="f-group"><label for="qa-draft-end">End date</label><input type="date" id="qa-draft-end" value="${esc(draft.endDate || '')}"></div></div>
         <button class="btn btn-primary btn-sm" onclick="qaAdminSaveDraftMeta()">Save</button><div id="qa-draft-meta-msg" role="status"></div>`)}
@@ -20946,6 +20956,7 @@ function renderQuarterlyAdmin() {
   else html = renderQAArchivesTab(cfg);
 
   adSetHtml(area, html);
+  _qaPvRender();
   if (!area.dataset.wired) { area.dataset.wired = '1'; _attachQAMemberListHandlers(area); _attachQAArchiveHandlers(area); }   // once: the box outlives each redraw
 }
 window.renderQuarterlyAdmin = renderQuarterlyAdmin;
@@ -21701,6 +21712,7 @@ async function qaAdminSaveDraftBoard() {
   if (document.getElementById('qa-input-type-0')) patch.promptInputs = _qaReadInputTypes();
   if (maxUses !== null) patch.bingoMaxBookUses = maxUses;
   await fbSet(QUARTERLY_DRAFT_REF, patch);
+  _qaPvRender();
   showMsg('qa-board-msg', 'Draft saved!', 'ok');
 }
 window.qaAdminSaveDraftBoard = qaAdminSaveDraftBoard;
@@ -21722,6 +21734,7 @@ async function qaAdminSaveDraftStamps() {
   const patch = { passportStamps: stamps };
   if (maxUses !== null) patch.passportMaxBookUses = maxUses;
   await fbSet(QUARTERLY_DRAFT_REF, patch);
+  _qaPvRender();
   showMsg('qa-stamps-msg', 'Draft saved!', 'ok');
 }
 window.qaAdminSaveDraftStamps = qaAdminSaveDraftStamps;
@@ -21747,6 +21760,7 @@ async function qaAdminToggleDraftMode() {
   const draft = getQuarterlyDraft();
   const newMode = draft.mode === 'bingo' ? 'passport' : 'bingo';
   await fbSet(QUARTERLY_DRAFT_REF, { mode: newMode });
+  _qaPvSlot = null;
   showMsg('qa-draft-mode-msg', `Draft switched to ${newMode} mode.`, 'ok');
   setTimeout(renderQuarterlyAdmin, 150);
 }
@@ -21795,137 +21809,57 @@ async function qaAdminPromoteDraft() {
   // Clear the draft
   await fbSetFull(QUARTERLY_DRAFT_REF, { mode:'bingo', staticBoard:false, prompts:[], passportStamps:[] });
   hideLoading();
+  _qaPvOpen = false; _qaPvSlot = null;
   adminGo('quarterly-now');
   showMsg('qa-admin-ctrl-msg', '✓ It\'s live. Member cards are untouched.', 'ok');
 }
 window.qaAdminPromoteDraft = qaAdminPromoteDraft;
 
-function qaAdminPreviewDraft() {
-  const draft = getQuarterlyDraft();
-  const mode  = draft.mode || 'bingo';
-  const w = window.open('', '_blank', 'width=780,height=900');
-  if (!w) { alert('Pop-up blocked — please allow pop-ups and try again.'); return; }
+// ── Draft preview ──────────────────────────────────────
+// Opens under the Preview button and is drawn by the same code as the members' page, so it always
+// matches. It must never save: the card's own ids and click handlers (which write to the LIVE
+// quarter's cards) are stripped, and _qaPvClick only opens and closes the book form.
+let _qaPvOpen = false, _qaPvSlot = null, _qaPvShown = null; // open? · square whose form is open · last one scrolled to
 
-  // Build a fake member key for the preview shuffle
-  const previewKey = 'admin_preview_member';
-
-  let bodyHtml = '';
-  if (mode === 'bingo') {
-    const board = buildMemberBoard(draft, previewKey);
-    const claimed = Array(25).fill(false).map((_,i)=>i===FREE_INDEX);
-    let cells = '';
-    for (let i = 0; i < 25; i++) {
-      const cell = board[i];
-      if (cell.isFree) {
-        cells += `<div class="bcell free"><div class="cp">FREE</div></div>`;
-      } else {
-        cells += `<div class="bcell">
-          <div class="cn">${i+1}</div>
-          <div class="cp">${_qaEscHtml(cell.prompt)}</div>
-          <div class="bk">
-            <div class="bkl">Book</div><div class="bkline"></div>
-            <div class="bkl">Author</div><div class="bkline"></div>
-          </div>
-          <div class="chk"><div class="chkbox"></div></div>
-        </div>`;
-      }
-    }
-    const tallyBoxes = Array.from({length:12},(_,i)=>`<div class="tbox">${i+1}</div>`).join('');
-    bodyHtml = `
-      <div style="background:#fff3cd;border:2px solid #f0ad4e;border-radius:6px;padding:8px 14px;margin-bottom:14px;font-size:12px;color:#7a5800;">
-        <strong>Admin Preview</strong> — This is how the draft bingo board will look to members (with example shuffle). Not yet live.
-      </div>
-      <div class="club">Discordecke Book Club — DRAFT PREVIEW</div>
-      <h1>${_qaEscHtml(draft.quarterName || 'Next Quarter Bingo Challenge')}</h1>
-      <div class="sub">${draft.startDate&&draft.endDate?`${draft.startDate} – ${draft.endDate} &nbsp;·&nbsp;`:''} Complete rows, columns, or diagonals · Max 12 rows</div>
-      <div class="bgrid">${cells}</div>
-      <div class="rule">A book may be used on up to 2 squares maximum.</div>
-      <div class="tally">
-        <div class="tally-head">Row tally</div>
-        <div class="tally-grid">${tallyBoxes}</div>
-      </div>`;
-  } else {
-    const stamps = draft.passportStamps || [];
-    const _prevTotal = draft.passportTotalStamps || 8;
-    const _prevBonus = draft.passportBonusCount  || 2;
-    const _prevReq   = _prevTotal - _prevBonus;
-    let stampCards = '';
-    for (let i = 0; i < _prevTotal; i++) {
-      const s = stamps[i] || { name:`Stamp ${i+1}`, description:'', icon:'' };
-      const isBonus = false; // bonus is determined by claim order, not stamp position
-      stampCards += `<div class="stamp${isBonus?' bonus':''}">
-        <div class="sh"><span class="sn">Stamp ${i+1}</span>${isBonus?'<span class="btag">Bonus</span>':''}</div>
-        <div class="stamp-name">${_qaEscHtml(s.name || `Stamp ${i+1}`)}</div>
-        ${s.description ? `<div class="stamp-desc">${_qaEscHtml(s.description)}</div>` : ''}
-        <div class="sfields">
-          <div class="sf"><label>Book title</label><div class="sl"></div></div>
-          <div class="sf"><label>Author</label><div class="sl"></div></div>
-        </div>
-        <div class="sfooter"><span>Claimed</span><div class="chkbox"></div></div>
-      </div>`;
-    }
-    const pips = Array.from({length:_prevReq},(_,i)=>`<div class="ppip">${i+1}</div>`).join('') +
-      Array.from({length:_prevBonus},(_,i)=>`<div class="ppip bonus">+${i+1}</div>`).join('');
-    bodyHtml = `
-      <div style="background:#fff3cd;border:2px solid #f0ad4e;border-radius:6px;padding:8px 14px;margin-bottom:14px;font-size:12px;color:#7a5800;">
-        <strong>Admin Preview</strong> — This is how the draft passport will look to members. Not yet live.
-      </div>
-      <div class="club">Discordecke Book Club — DRAFT PREVIEW</div>
-      <h1>${_qaEscHtml(draft.quarterName || 'Next Quarter Reading Passport')}</h1>
-      <div class="sub">${draft.startDate&&draft.endDate?`${draft.startDate} – ${draft.endDate} &nbsp;·&nbsp;`:''} Collect any ${_prevReq} stamps to complete · ${_qaBonusPhrase(_prevReq, _prevBonus, true)}</div>
-      <div class="sgrid">${stampCards}</div>
-      <div class="prog">
-        <div class="prog-head">Stamps collected</div>
-        <div class="prog-track">${pips}</div>
-      </div>`;
+function _qaPvRender() {
+  const box = document.getElementById('qa-draft-preview');
+  if (!box || !_qaPvOpen) return;
+  const draft = getQuarterlyDraft(), mode = draft.mode || 'bingo', head = qaTabHead(mode);
+  box.innerHTML = `<div class="ad-note qa-pv-note">Preview of the saved draft. ${mode === 'bingo' && !draft.staticBoard ? 'Each member gets their own square order, so this is one example. ' : ''}Tap a ${mode === 'bingo' ? 'square' : 'stamp'} to see its form. Nothing here saves.</div>
+    <div class="sec-head"><h2>${head.title}</h2><p>${head.desc}</p></div><div class="qa-pv-card"></div><div class="qa-pv-msg ad-hint" role="status"></div>`;
+  const card = box.querySelector('.qa-pv-card');
+  const keep = [_qaOpenDrawer, _qaDrawerShownFor];
+  _qaOpenDrawer = _qaPvSlot; _qaDrawerShownFor = _qaPvShown;
+  try {
+    if (mode === 'bingo') renderBingoCard(card, draft, null, 'admin_preview_member');
+    else renderPassportCard(card, draft, null, 'admin_preview_member');
+    _qaPvShown = _qaDrawerShownFor;
+  } finally { [_qaOpenDrawer, _qaDrawerShownFor] = keep; }
+  card.querySelectorAll('*').forEach(el => [...el.attributes].forEach(at => {
+    if (at.name === 'onclick' && /qaCloseDrawer/.test(at.value)) el.dataset.pvClose = '1';
+    if (at.name === 'id' || at.name.startsWith('on')) el.removeAttribute(at.name);
+  }));
+  box.onclick = _qaPvClick;
+}
+function _qaPvClick(e) {
+  const btn = e.target.closest('.qa-pv-card button'), slot = e.target.closest('.qa-pv-card [data-idx]');
+  if (btn && !btn.dataset.pvClose) {
+    const msg = e.currentTarget.querySelector('.qa-pv-msg');
+    msg.textContent = `“${btn.textContent.trim()}” only works once the quarter is live.`;
+    btn.parentElement.after(msg);   // right under the button that was pressed
+    return;
   }
-
-  // Reuse the same print CSS from qaPrintBingo/qaPrintPassport
-  w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Draft Preview</title>
-<style>
-  *{box-sizing:border-box;margin:0;padding:0;}
-  body{font-family:Georgia,serif;background:#fff;color:#111;padding:18px 22px;font-size:12px;}
-  h1{font-size:18px;font-weight:bold;margin-bottom:2px;}
-  .sub{font-size:11px;color:#555;margin-bottom:10px;}
-  .club{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#777;margin-bottom:3px;}
-  .rule{font-size:10px;color:#555;text-align:center;margin-bottom:10px;line-height:1.5;}
-  .bgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:10px;}
-  .bcell{border:1.5px solid #999;padding:5px 4px 4px;min-height:90px;display:flex;flex-direction:column;}
-  .bcell.free{border:2px solid #bbb;background:#fffde7;}
-  .cn{font-size:8px;color:#aaa;margin-bottom:3px;}
-  .cp{font-size:10px;line-height:1.3;flex:1;}
-  .free .cp{font-size:13px;font-weight:bold;text-align:center;display:flex;align-items:center;justify-content:center;height:100%;}
-  .bk{margin-top:5px;border-top:1px solid #ddd;padding-top:4px;}
-  .bkl{font-size:8px;color:#aaa;letter-spacing:.05em;text-transform:uppercase;margin-bottom:1px;}
-  .bkline{border-bottom:0.5px solid #ccc;height:13px;margin-bottom:3px;}
-  .chk{display:flex;justify-content:flex-end;margin-top:3px;}
-  .chkbox{width:12px;height:12px;border:1.5px solid #999;display:inline-block;}
-  .tally{border:1px solid #ccc;border-radius:4px;padding:8px 10px;margin-bottom:10px;}
-  .tally-head{font-size:9px;letter-spacing:.07em;text-transform:uppercase;color:#777;margin-bottom:5px;}
-  .tally-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;}
-  .tbox{border:1.5px solid #999;border-radius:2px;height:20px;display:flex;align-items:center;justify-content:center;font-size:9px;color:#aaa;}
-  .sgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;}
-  .stamp{border:1.5px solid #999;border-radius:6px;padding:8px 10px;}
-  .stamp.bonus{border-style:dashed;}
-  .sh{display:flex;align-items:center;gap:6px;margin-bottom:4px;}
-  .sn{font-size:9px;color:#aaa;}
-  .btag{font-size:8px;letter-spacing:.05em;text-transform:uppercase;border:0.5px solid #aaa;border-radius:2px;padding:1px 4px;margin-left:auto;color:#777;}
-  .stamp-name{font-size:12px;font-weight:bold;margin-bottom:2px;}
-  .stamp-desc{font-size:10px;color:#555;line-height:1.35;margin-bottom:7px;}
-  .sfields{border-top:0.5px solid #ddd;padding-top:6px;}
-  .sf{margin-bottom:5px;}
-  .sf label{font-size:8px;letter-spacing:.06em;text-transform:uppercase;color:#aaa;display:block;margin-bottom:1px;}
-  .sf .sl{border-bottom:0.5px solid #bbb;height:15px;}
-  .sfooter{display:flex;align-items:center;justify-content:space-between;margin-top:5px;}
-  .sfooter span{font-size:9px;letter-spacing:.05em;text-transform:uppercase;color:#aaa;}
-  .prog{border:1px solid #ccc;border-radius:4px;padding:8px 10px;margin-bottom:10px;}
-  .prog-head{font-size:9px;letter-spacing:.07em;text-transform:uppercase;color:#777;margin-bottom:5px;}
-  .prog-track{display:flex;gap:4px;}
-  .ppip{width:30px;height:20px;border:1.5px solid #999;border-radius:2px;display:flex;align-items:center;justify-content:center;font-size:9px;color:#aaa;}
-  .ppip.bonus{border-style:dashed;}
-</style>
-</head><body>${bodyHtml}</body></html>`);
-  w.document.close();
+  if (btn) _qaPvSlot = null;
+  else if (slot && !slot.classList.contains('cell-free')) _qaPvSlot = _qaPvSlot === +slot.dataset.idx ? null : +slot.dataset.idx;
+  else return;
+  _qaPvRender();
+}
+function qaAdminPreviewDraft() {
+  _qaPvOpen = !_qaPvOpen; _qaPvSlot = null;
+  const box = document.getElementById('qa-draft-preview'), btn = document.getElementById('qa-pv-btn');
+  if (box) { box.hidden = !_qaPvOpen; if (!_qaPvOpen) box.innerHTML = ''; }
+  if (btn) { btn.textContent = _qaPvOpen ? 'Hide preview' : 'Preview'; btn.setAttribute('aria-expanded', String(_qaPvOpen)); }
+  _qaPvRender();
 }
 window.qaAdminPreviewDraft = qaAdminPreviewDraft;
 
