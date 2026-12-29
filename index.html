@@ -787,6 +787,10 @@ body.on-penny main { max-width:1060px; }
 .pshelf-spine .t { font-size:.83rem; padding:9px 0 4px; max-height:calc(100% - 30px); }
 .pshelf-spine .lbl { font-size:.68rem; width:auto; padding:3px; border-radius:2px; margin-bottom:6px; }
 .pshelf-detail { background:#f5ecd8; border:none; border-radius:12px; box-shadow:none; padding:20px 22px; }
+.pshelf-detail { display:flex; gap:20px; align-items:flex-start; }
+.pshelf-dbody { flex:1; min-width:0; }
+.pshelf-cover { width:104px; height:156px; flex:none; object-fit:cover; border-radius:5px; box-shadow:0 2px 8px rgba(0,0,0,.25); }
+@media (max-width:520px) { .pshelf-detail { gap:14px; } .pshelf-cover { width:76px; height:114px; } }
 .pshelf-detail h3 { font-size:1.3rem; font-weight:700; line-height:1.25; }
 .pshelf-detail .by { color:#6b5a3a; font-size:.95rem; }
 .pshelf-pill { font-size:.82rem; padding:2px 10px; }
@@ -933,6 +937,9 @@ header .logo-wrap:focus-visible{outline:2px solid var(--gold);outline-offset:4px
 .hm-q.open .hm-q-text{display:block;-webkit-line-clamp:unset;overflow:visible;}
 .hm-more{display:inline-block;background:none;border:none;color:#7a5a00;font:600 .8rem 'DM Sans',sans-serif;font-style:normal;text-decoration:underline;text-underline-offset:2px;padding:.4rem 0 .1rem;cursor:pointer;min-height:32px;}
 .hm-more[hidden]{display:none;}
+.hm-tap{cursor:pointer;}
+.hm-tap:hover{border-color:var(--gold);}
+.hm-tap:hover .hm-link{text-decoration:underline;text-underline-offset:3px;}
 .hm-link{background:none;border:none;color:#7a5a00;font:600 .85rem 'DM Sans',sans-serif;cursor:pointer;padding:.6rem 0 0;white-space:nowrap;}
 .hm-helper{position:relative;background:#fff4d6;border:1px solid #f0d58a;border-radius:14px;padding:1.1rem 1rem 1.1rem 1.1rem;margin-bottom:1.25rem;}
 .hm-helper h3{padding-right:1.6rem;}
@@ -2477,6 +2484,7 @@ button.bd-row:hover b{text-decoration:underline;}
           <div class="f-group"><label>Genre 2 (optional)</label><select id="ph-genre-2"><option value="">— select —</option></select></div>
           <div class="f-group"><label>Page Count (optional)</label><input type="number" id="ph-pages" placeholder="e.g. 320" min="1"></div>
         </div>
+        <div id="ph-cover-slot"></div>
         <button class="btn btn-primary btn-sm" onclick="adminAddHistoricalBook()">Add Book</button>
         <span id="ph-msg" style="font-size:.8rem;color:var(--gold);margin-left:.75rem;"></span>
         <div id="ph-list" style="margin-top:1rem;"></div>
@@ -6533,6 +6541,7 @@ function renderAdmin() {
   if (!(_bookListEl && _bookListEl.contains(document.activeElement))) {
   _bookListEl.innerHTML = books.length ? books.map(b => `
     <div class="book-item" style="margin-bottom:.35rem;flex-wrap:wrap;">
+      ${b.coverUrl ? `<img src="${esc(b.coverUrl)}" alt="" onerror="this.remove()" style="width:30px;height:45px;object-fit:cover;border-radius:3px;">` : ''}
       <div class="book-info" style="min-width:180px;"><div class="book-title">${esc(b.title)}</div><div class="book-sub">${esc(b.author)} &middot; ${normBook(b).suggesters.map(s=>esc(s.discord)).join(', ')}</div></div>
       <button class="btn btn-danger btn-sm" onclick="deleteBook(${b.id})">Remove</button>
       <div style="flex-basis:100%;display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;">
@@ -11775,6 +11784,97 @@ function genreSelect(id, val) {
   </div>`;
 }
 
+// ── Finding covers ────────────────────────────────────────────
+// "Find cover" searches Open Library by title and author. It's a best match, so it only fills in the box;
+// nothing is saved until the admin presses Save.
+const _isGoodreads = u => /^https?:\/\/([\w-]+\.)*goodreads\.com\/.*book\/show\/\d+/i.test(String(u || '').trim());
+async function _coverJson(url) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 15000);
+  try { return await (await fetch(url, { signal: c.signal })).json(); }
+  catch (e) { return null; } finally { clearTimeout(t); }
+}
+function _coverLoads(url) {
+  return new Promise(res => {
+    const im = new Image(), t = setTimeout(() => res(false), 12000);
+    im.onload = () => { clearTimeout(t); res(im.naturalWidth >= 10); };
+    im.onerror = () => { clearTimeout(t); res(false); };
+    im.src = url;
+  });
+}
+async function _coverFromOpenLibrary(title, author) {
+  const short = String(title || '').split(':')[0].trim(), k = normTitleKey(short);
+  const last = String(author || '').trim().split(/\s+/).pop() || '';
+  if (!k) return '';
+  const r = await _coverJson(`https://openlibrary.org/search.json?title=${encodeURIComponent(short)}${last ? `&author=${encodeURIComponent(last)}` : ''}&limit=10&fields=title,author_name,cover_i`);
+  const hit = ((r && r.docs) || []).find(d => d.cover_i && normTitleKey(String(d.title || '').split(':')[0]) === k
+    && (!last || (d.author_name || []).some(n => normTitleKey(n).includes(normTitleKey(last)))));
+  const u = hit ? `https://covers.openlibrary.org/b/id/${hit.cover_i}-L.jpg` : '';
+  return u && await _coverLoads(u) ? u : '';
+}
+// The Cover Image URL box, the same in every book editor
+function _adminCoverField(id, url) {
+  return `<div class="f-group" style="margin-bottom:.5rem;"><label for="${id}">Cover Image URL <span style="display:block;margin-top:.15rem;font-weight:400;font-size:.8rem;letter-spacing:0;text-transform:none;color:var(--soft);">Paste an image link, or press Find cover to search Open Library.</span></label>
+      <div style="display:flex;gap:.4rem;flex-wrap:wrap;"><input type="url" id="${id}" value="${esc(url || '')}" placeholder="https://…" oninput="adminCoverPreview(this)" style="flex:1 1 220px;min-width:0;font:400 .85rem 'DM Sans',sans-serif;padding:.5rem .7rem;border:1px solid var(--border);border-radius:4px;background:#fff;">
+      <button type="button" class="btn btn-secondary btn-sm" onclick="adminFindCover('${id}')">Find cover</button></div>
+      <div class="cover-prev" aria-live="polite" style="margin-top:.4rem;font-size:.82rem;color:var(--soft);">${_adminCoverImg(url)}</div></div>`;
+}
+// Small cover for the admin book lists, or an empty frame that says there isn't one
+function _adminThumb(b) {
+  const st = 'width:36px;height:54px;border-radius:3px;flex:none;';
+  return b.coverUrl
+    ? `<img src="${esc(b.coverUrl)}" alt="" loading="lazy" onerror="this.outerHTML=_adminNoThumb('bad link')" style="${st}object-fit:cover;">`
+    : _adminNoThumb('no cover');
+}
+function _adminNoThumb(text) {
+  return `<span style="width:36px;height:54px;border-radius:3px;flex:none;border:1px dashed var(--red);color:var(--red);font-size:.68rem;line-height:1.15;display:flex;align-items:center;justify-content:center;text-align:center;">${text}</span>`;
+}
+window._adminNoThumb = _adminNoThumb;
+const _needCovers = a => (a.books || []).filter(b => !b.coverUrl).length;
+function _fillEditArchiveMonths(keep) {
+  const sel = document.getElementById('edit-archive-month-sel');
+  if (!sel) return;
+  sel.innerHTML = '<option value="">— choose a month —</option>' + [...getArchives()].reverse().map(a => {
+    const n = _needCovers(a);
+    return `<option value="${esc(a.label)}">${n ? `(${n} need${n === 1 ? 's' : ''} a cover) ` : '✓ '}${esc(a.label)}</option>`;
+  }).join('');
+  if (keep) sel.value = keep;
+}
+function _adminCoverImg(url) {
+  return url ? `<img src="${esc(url)}" alt="Cover preview" onload="if(this.naturalWidth<10)adminCoverBad(this)" onerror="adminCoverBad(this)" style="height:120px;border-radius:4px;border:1px solid var(--border);display:block;">` : '';
+}
+function adminCoverBad(img) {
+  const box = img.closest('.cover-prev');
+  if (box) box.innerHTML = '<span style="color:var(--red);">No picture found at that link. Check it, or press Find cover.</span>';
+}
+let _coverPrevTimer = null;
+function adminCoverPreview(input) {
+  clearTimeout(_coverPrevTimer);
+  _coverPrevTimer = setTimeout(() => {
+    const v = input.value.trim(), box = input.closest('.f-group').querySelector('.cover-prev');
+    if (box && _isGoodreads(v)) box.innerHTML = '<span style="color:var(--red);">That\'s the book\'s page, not its picture. On Goodreads, right-click the cover, copy the image link and paste that here.</span>';
+    else if (box) box.innerHTML = _adminCoverImg(v);
+  }, 400);
+}
+async function adminFindCover(id) {
+  const input = document.getElementById(id);
+  if (!input || input.dataset.busy) return;
+  const box = input.closest('.f-group').querySelector('.cover-prev'), btn = input.parentElement.querySelector('button');
+  const base = id.replace(/-coverUrl$/, ''), val = s => (document.getElementById(`${base}-${s}`)?.value || '').trim();
+  if (!val('title')) { box.textContent = 'Fill in the title first.'; return; }
+  input.dataset.busy = '1'; btn.disabled = true; box.textContent = 'Looking for the cover…';
+  const before = input.value;
+  const url = await _coverFromOpenLibrary(val('title'), val('author'));
+  delete input.dataset.busy; btn.disabled = false;
+  if (!input.isConnected || input.value !== before) return; // closed, or a link was pasted meanwhile
+  if (url) {
+    input.value = url;
+    box.innerHTML = _adminCoverImg(url) + '<div style="margin-top:.3rem;">Best match on Open Library, so check that it\'s the right book. Press Save to keep it.</div>';
+  } else box.innerHTML = (before ? _adminCoverImg(before) : '') + '<div style="margin-top:.3rem;color:var(--red);">Open Library doesn\'t have a cover for this one. On Goodreads, right-click the cover, copy the image link and paste it here.</div>';
+}
+window.adminCoverBad = adminCoverBad;
+window.adminCoverPreview = adminCoverPreview;
+window.adminFindCover = adminFindCover;
+
 function editBookCard(book, onSave, onCancel, context) {
   // context: 'current' or 'archive'
   const b = normBook(book);
@@ -11826,10 +11926,7 @@ function editBookCard(book, onSave, onCancel, context) {
     </div>
     <div style="border-top:1px solid var(--border);margin:.6rem 0;"></div>
     <div style="font-size:.78rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--soft);margin-bottom:.5rem;">Cover Voting Data</div>
-    <div class="f-group" style="margin-bottom:.5rem;">
-      <label>Cover Image URL <span style="font-weight:400;font-size:.78rem;color:var(--soft);">Open Library: covers.openlibrary.org/b/isbn/{ISBN}-L.jpg</span></label>
-      <input type="url" id="${uid}-coverUrl" value="${esc(book.coverUrl||'')}" placeholder="https://covers.openlibrary.org/b/isbn/9780385737951-L.jpg" style="font-size:.85rem;padding:.4rem .7rem;">
-      ${book.coverUrl ? '<div style="margin-top:.4rem;"><img src="' + esc(book.coverUrl) + '" alt="preview" style="height:90px;border-radius:4px;border:1px solid var(--border);object-fit:cover;"></div>' : ''}
+    <div style="margin-bottom:.5rem;">${_adminCoverField(uid+'-coverUrl', book.coverUrl)}
       ${(function(){ if(book.palette&&book.palette.length){var sw=book.palette.map(function(h){return '<div style="width:28px;height:28px;border-radius:4px;background:#'+h+';border:1px solid rgba(0,0,0,.15);" title="#'+h+'"></div>';}).join('');return '<div style="display:flex;gap:.3rem;flex-wrap:wrap;margin-top:.4rem;">'+sw+'</div><div style="font-size:.72rem;color:var(--soft);margin-top:.2rem;">Auto-detected palette — re-save to refresh</div>';}if(book.coverUrl)return '<div style="font-size:.72rem;color:var(--soft);margin-top:.3rem;">Palette will auto-detect on save</div>';return '';})()}
     </div>
     <div id="${uid}-msg"></div>
@@ -11845,12 +11942,7 @@ function renderEditBooksTab() {
   renderEditCurrentBooks();
   renderEditHistoricalBooks();
   // Populate archive month selector
-  const sel = document.getElementById('edit-archive-month-sel');
-  if (sel) {
-    const archives = getArchives();
-    sel.innerHTML = '<option value="">— choose a month —</option>' +
-      [...archives].reverse().map(a=>`<option value="${esc(a.label)}">${esc(a.label)}</option>`).join('');
-  }
+  _fillEditArchiveMonths('');
   document.getElementById('edit-archive-books-area').innerHTML = '';
 }
 window.renderEditBooksTab = renderEditBooksTab;
@@ -11917,7 +12009,8 @@ function renderEditCurrentBooks() {
     const nb = normBook(b);
     const genreTag = b.genre ? `<span style="font-size:.7rem;background:var(--cream);border:1px solid var(--border);padding:.1rem .5rem;border-radius:12px;color:var(--soft);">${esc(b.genre)}</span>` : '<span style="font-size:.7rem;color:var(--red);">no genre</span>';
     return `<div id="ecb-row-${b.id}" style="display:flex;align-items:center;gap:.75rem;padding:.65rem .75rem;background:var(--cream);border-radius:6px;margin-bottom:.4rem;flex-wrap:wrap;">
-      <div style="flex:1;min-width:150px;">
+      ${_adminThumb(b)}
+        <div style="flex:1;min-width:150px;">
         <div style="font-size:.88rem;font-weight:500;">${esc(b.title)}</div>
         <div style="font-size:.75rem;color:var(--soft);">${esc(b.author)} · ${esc(nb.suggesters.map(s=>s.discord).join(', '))} · ${genreTag}</div>
       </div>
@@ -12001,13 +12094,15 @@ function renderEditArchiveBooks(label) {
   if (!area) return;
   const archive = getArchives().find(a => a.label === label);
   if (!archive) { area.innerHTML = '<p style="font-size:.85rem;color:var(--soft);">Archive not found.</p>'; return; }
+  _fillEditArchiveMonths(label);
   const books = archive.books || [];
   if (!books.length) { area.innerHTML = '<p style="font-size:.85rem;color:var(--soft);">No books in this archive.</p>'; return; }
-  area.innerHTML = `<p style="font-size:.78rem;color:var(--soft);margin-bottom:.75rem;">Showing ${books.length} book${books.length!==1?'s':''} from <strong>${esc(label)}</strong>.</p>` +
+  area.innerHTML = `<p style="font-size:.78rem;color:var(--soft);margin-bottom:.75rem;">Showing ${books.length} book${books.length!==1?'s':''} from <strong>${esc(label)}</strong>. ${_needCovers(archive) ? `<strong style="color:var(--red);">${_needCovers(archive)} still need${_needCovers(archive) === 1 ? 's' : ''} a cover.</strong>` : 'All have covers.'}</p>` +
     books.map(b => {
       const nb = normBook(b);
       const genreTag = b.genre ? `<span style="font-size:.7rem;background:var(--cream);border:1px solid var(--border);padding:.1rem .5rem;border-radius:12px;color:var(--soft);">${esc(b.genre)}</span>` : '<span style="font-size:.7rem;color:var(--red);">no genre</span>';
       return `<div id="eab-row-${b.id}" style="display:flex;align-items:center;gap:.75rem;padding:.65rem .75rem;background:var(--cream);border-radius:6px;margin-bottom:.4rem;flex-wrap:wrap;">
+        ${_adminThumb(b)}
         <div style="flex:1;min-width:150px;">
           <div style="font-size:.88rem;font-weight:500;">${esc(b.title)}</div>
           <div style="font-size:.75rem;color:var(--soft);">${esc(b.author)} · ${esc(nb.suggesters.map(s=>s.discord).join(', '))} · ${genreTag}</div>
@@ -12040,7 +12135,7 @@ function openEditArchiveBook(label, bookId) {
     </div>`);
   }
   // Rebind save button with label
-  const saveBtn = form.querySelector('button');
+  const saveBtn = form.querySelector('.btn-primary');
   if (saveBtn) saveBtn.setAttribute('onclick', `saveArchiveBook('${label.replace(/'/g,"\\'")}','${bookId}','eb-${bookId}')`);
 }
 window.openEditArchiveBook = openEditArchiveBook;
@@ -17362,6 +17457,7 @@ function _pshelfDetail(b, whyOpen, onCard) {
     : (reasons.length === 1 ? `Why ${esc(reasons[0].name)} suggested it` : 'Why they suggested it');
   const long = reasons.reduce((n, x) => n + x.reason.length, 0) > 260;
   return `<div class="pshelf-detail" role="region" aria-label="${esc(b.title)}">
+    ${_pnRecCover(b, 'pshelf-cover')}<div class="pshelf-dbody">
     <h3>${esc(b.title)}</h3>
     <p class="by">${esc(b.author || 'Author unknown')}</p>
     ${pills}${b.pageCount ? `<span class="pshelf-meta">${esc(b.pageCount)} pages</span>` : ''}
@@ -17373,6 +17469,7 @@ function _pshelfDetail(b, whyOpen, onCard) {
         ? `<span class="pshelf-oncard">📋 Already on Penny's list for you</span>`
         : `<button type="button" class="primary" data-pshelf-take>I'll take this one</button>`}
       <button type="button" data-pshelf-close>Put it back</button>
+    </div>
     </div>
   </div>`;
 }
@@ -17849,11 +17946,12 @@ window.pennyNoteFor = pennyNoteFor;
 // Render the recommendation card + accept/decline buttons
 // ── Own-book dialog ───────────────────────────────────
 // The cover isn't kept on Penny's own copy of a book, so look it up in the vote it came from
-function _pnRecCover(book) {
+function _pnRecCover(book, cls = 'penny-rec-cover') {
   const k = normTitleKey(book.title);
   let url = book.coverUrl || '';
   if (!url) getArchives().some(a => (a.books || []).some(b => b.coverUrl && normTitleKey(b.title) === k && (url = b.coverUrl)));
-  return url ? `<img class="penny-rec-cover" src="${esc(url)}" alt="" onerror="this.remove()">` : '';
+  if (!url) url = ((CACHE.pennyHistorical || []).find(b => b.coverUrl && normTitleKey(b.title) === k) || {}).coverUrl || '';
+  return url ? `<img class="${cls}" src="${esc(url)}" alt="" onerror="this.remove()">` : '';
 }
 function _pennyOwnBookDialog(area, book, pool, fromBranch) {
   const aid = area.id;
@@ -18941,6 +19039,8 @@ window.downloadPennyCatalogCSV = downloadPennyCatalogCSV;
 function renderHistoricalBookList() {
   const el = document.getElementById('ph-list');
   if (!el) return;
+  const slot = document.getElementById('ph-cover-slot');
+  if (slot && !slot.firstChild) slot.innerHTML = _adminCoverField('ph-coverUrl', '');
   const books = CACHE.pennyHistorical || [];
   if (!books.length) { el.innerHTML = '<p style="font-size:.85rem;color:var(--soft);">No historical books added yet.</p>'; return; }
   el.innerHTML = books.map((b, i) => `
@@ -18978,11 +19078,14 @@ async function adminAddHistoricalBook() {
   }
   const entry = { title, author: author||'', suggestedBy: suggestedBy||'', month: month||'', genre: genre||'' };
   if (pageCount) entry.pageCount = pageCount;
+  const coverUrl = (document.getElementById('ph-coverUrl')?.value||'').trim();
+  if (coverUrl) entry.coverUrl = coverUrl;
   books.push(entry);
   try {
     await fbSet(PENNY_REF, { historicalPool: books });
     CACHE.pennyHistorical = books;
-    ['ph-title','ph-author','ph-suggester','ph-month','ph-pages'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+    ['ph-title','ph-author','ph-suggester','ph-month','ph-pages','ph-coverUrl'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+    const prev = document.querySelector('#ph-cover-slot .cover-prev'); if (prev) prev.innerHTML = '';
     const g = document.getElementById('ph-genre'); if (g) g.value = '';
     const g2 = document.getElementById('ph-genre-2'); if (g2) g2.value = '';
     if (msg) msg.textContent = `✓ "${title}" added.`;
@@ -19050,6 +19153,7 @@ function renderEditHistoricalBooks() {
   area.innerHTML = books.map((b, i) => {
     const genreDisplay = b.genre ? `<span style="font-size:.7rem;background:var(--cream);border:1px solid var(--border);padding:.1rem .5rem;border-radius:12px;color:var(--soft);">${esc(b.genre)}</span>` : '<span style="font-size:.7rem;color:var(--red);">no genre</span>';
     return `<div id="ehb-row-${i}" style="display:flex;align-items:center;gap:.75rem;padding:.65rem .75rem;background:var(--cream);border-radius:6px;margin-bottom:.4rem;flex-wrap:wrap;">
+      ${_adminThumb(b)}
       <div style="flex:1;min-width:150px;">
         <div style="font-size:.88rem;font-weight:500;">${esc(b.title)}</div>
         <div style="font-size:.75rem;color:var(--soft);">${esc(b.author||'—')} · ${esc(b.month||'—')} · ${genreDisplay}${b.pageCount ? ` · ${b.pageCount} pp` : ''}</div>
@@ -19085,6 +19189,7 @@ function openEditHistoricalBook(index) {
       <div class="f-group"><label>Genre 1</label>${genreSelect(uid+'-genre', b.genre||'')}</div>
       <div class="f-group"><label>Page Count</label><input type="number" id="${uid}-pages" value="${b.pageCount||''}" min="1" placeholder="e.g. 320" style="font-size:.85rem;padding:.4rem .7rem;"></div>
     </div>
+    ${_adminCoverField(uid+'-coverUrl', b.coverUrl)}
     <div id="${uid}-msg"></div>
     <div style="display:flex;gap:.5rem;margin-top:.4rem;">
       <button class="btn btn-primary btn-sm" onclick="saveHistoricalBook(${index},'${uid}')">Save</button>
@@ -19116,6 +19221,8 @@ async function saveHistoricalBook(index, uid) {
   const oldTitle = books[index].title || '';
   books[index] = { ...books[index], title, author: author||'', suggestedBy: suggestedBy||'', month: month||'', genre: genre||'' };
   if (pageCount) books[index].pageCount = pageCount; else delete books[index].pageCount;
+  const coverUrl = (document.getElementById(uid+'-coverUrl')?.value||'').trim();
+  if (coverUrl) books[index].coverUrl = coverUrl; else delete books[index].coverUrl;
   try {
     await fbSet(PENNY_REF, { historicalPool: books });
     CACHE.pennyHistorical = books;
@@ -22269,7 +22376,7 @@ function homeQuarterlyCard(id) {
   }
   if (card && card.submitted) lines.push('Submitted ✓');
   if (ends) lines.push(ends);
-  return `<div class="hm-card o-q"><div class="hm-qhead"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color:#7a5a00"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Quarterly Activity</div>
+  return `<div class="hm-card o-q hm-tap" onclick="if(!event.target.closest('button'))homeGo('quarterly')"><div class="hm-qhead"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color:#7a5a00"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Quarterly Activity</div>
     <div class="hm-qrow">${visual}<div style="min-width:0;"><div class="hm-t">${esc(name)}</div><div class="hm-d" style="line-height:1.5;">${lines.map(esc).join('<br>')}</div>
     <button type="button" class="hm-link" onclick="homeGo('quarterly')">${isPassport ? 'Open my passport' : 'Open my board'} →</button></div></div></div>`;
 }
