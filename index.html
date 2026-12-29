@@ -2114,6 +2114,18 @@ button.bd-row:hover b{text-decoration:underline;}
         <button class="btn btn-secondary" onclick="downloadCSV('reviews')">⬇ Book Reviews CSV</button>
         <button class="btn btn-secondary" onclick="downloadCSV('rankings')">⬇ Book Rankings CSV</button>
       </div>
+      <div style="border-top:1px solid var(--line);margin-top:1.25rem;padding-top:1.1rem;">
+        <h4 style="font-family:'Playfair Display',serif;font-size:1rem;margin:0 0 .35rem;">Full backup</h4>
+        <p style="font-size:.85rem;color:var(--muted);line-height:1.5;margin:0 0 .8rem;max-width:60ch;">Saves everything on the site to one file, which can be loaded back in. The CSVs above can't be. It holds emails, survey answers and the admin password, so keep it somewhere private.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:.75rem;">
+          <button type="button" class="btn btn-primary" onclick="downloadFullBackup()">⬇ Full Backup</button>
+          <button type="button" class="btn btn-secondary" onclick="document.getElementById('bk-file').click()">Restore from Backup…</button>
+          <input type="file" id="bk-file" accept=".json,application/json" onchange="backupFileChosen(this)" aria-label="Backup file" hidden>
+        </div>
+        <p id="bk-last" style="font-size:.8rem;color:var(--muted);margin:.6rem 0 0;"></p>
+        <div id="bk-msg" role="status" style="margin-top:.6rem;"></div>
+        <div id="bk-restore"></div>
+      </div>
     </div>
 
     <!-- Password -->
@@ -2551,7 +2563,8 @@ button.bd-row:hover b{text-decoration:underline;}
 // ════════════════════════════════════════════════════════
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import {
-  getFirestore, doc, setDoc, getDoc, onSnapshot, runTransaction
+  getFirestore, doc, setDoc, getDoc, onSnapshot, runTransaction,
+  collection, getDocsFromServer, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -2572,6 +2585,7 @@ const VOTES_REF    = doc(db, 'club', 'votes');
 const ARCHIVES_REF = doc(db, 'club', 'archives');
 const SURVEYS_REF  = doc(db, 'club', 'surveys');
 const SRESP_REF    = doc(db, 'club', 'surveyResponses');
+const DRAFT_REF    = doc(db, 'club', 'surveyDraft');   // the survey builder's one unpublished draft
 const REVIEWS_REF  = doc(db, 'club', 'reviews');
 const PROGRESS_REF = doc(db, 'club', 'readingProgress');
 const MEETING_REF      = doc(db, 'club', 'meetingInfo');
@@ -4501,8 +4515,22 @@ function renderBuilder() {
     div.innerHTML = `<div class="q-block-header"><div class="q-move"><button type="button" title="Move up" aria-label="Move question ${i+1} up" onclick="moveQ(${i},-1)" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" title="Move down" aria-label="Move question ${i+1} down" onclick="moveQ(${i},1)" ${i === questions.length - 1 ? 'disabled' : ''}>▼</button></div><div class="q-num">${i+1}</div><div style="flex:1;"><input type="text" class="q-prompt-input" value="${esc(q.prompt)}" placeholder="Question prompt…" oninput="questions[${i}].prompt=this.value"></div><div class="q-type-badge">${typeLabel}</div><button class="btn btn-sm btn-danger" onclick="rmQ(${i})">✕</button></div>${extra}`;
     c.appendChild(div);
   });
-  if (_editingSurveyIndex === null) fbSet(DRAFT_REF, { title: v('survey-title'), questions });
+  _saveSurveyDraft();
 }
+// New surveys save themselves as a draft: on every added, moved or removed question, and shortly
+// after typing stops. One draft is kept. It starts once there's a question, so typing a title
+// for a new survey doesn't wipe an older draft before you've had the chance to load it.
+let _draftTimer = null;
+function _saveSurveyDraft() {
+  clearTimeout(_draftTimer); _draftTimer = null;
+  if (_editingSurveyIndex !== null || !questions.length) return;
+  _flushBuilderInputs();
+  fbSetFull(DRAFT_REF, { title: v('survey-title'), questions: JSON.parse(JSON.stringify(questions)), ts: Date.now() })
+    .catch(err => { console.warn('Survey draft not saved:', err); showMsg('survey-builder-msg', 'Your draft didn\'t save. Check your connection.', 'err'); });
+}
+['survey-title', 'question-builder'].forEach(id => document.getElementById(id)?.addEventListener('input', () => {
+  clearTimeout(_draftTimer); _draftTimer = setTimeout(_saveSurveyDraft, 800);
+}));
 function rmQ(i)        { questions.splice(i, 1); renderBuilder(); }
 function moveQ(i, dir) {
   const j = i + dir;
@@ -4521,6 +4549,7 @@ window.addQ = addQ; window.rmQ = rmQ; window.moveQ = moveQ; window.addOpt = addO
 function editSurvey(i) {
   const survey = getSurveys()[i];
   if (!survey) return;
+  if (_draftTimer) _saveSurveyDraft();   // keep the last few words typed in a new survey
   _editingSurveyIndex = i;
   document.getElementById('survey-title').value = survey.title || '';
   questions = survey.questions.map(q => ({...q, options: [...(q.options||[])]}));
@@ -4546,9 +4575,12 @@ function cancelEditSurvey() {
 window.cancelEditSurvey = cancelEditSurvey;
 
 async function loadDraftSurvey() {
-  const snap = await getDoc(DRAFT_REF);
-  if (!snap.exists()) { showMsg('survey-builder-msg', 'No draft found.', 'err'); return; }
-  const d = snap.data();
+  let snap;
+  try { snap = await getDoc(DRAFT_REF); }
+  catch (e) { showMsg('survey-builder-msg', 'Couldn\'t load the draft. Check your connection and try again.', 'err'); return; }
+  const d = snap.exists() ? snap.data() : {};
+  if (!(d.questions || []).length) { showMsg('survey-builder-msg', 'No draft found.', 'err'); return; }
+  document.getElementById('question-builder').innerHTML = '';   // so old boxes can't write over the loaded draft
   document.getElementById('survey-title').value = d.title || '';
   questions = d.questions || [];
   renderBuilder();
@@ -4577,10 +4609,12 @@ async function publishSurvey() {
     cancelEditSurvey();
   } else {
     // New survey
+    clearTimeout(_draftTimer); _draftTimer = null;
     surveys.push({ id: 's' + Date.now(), title, questions: questions.map(q => ({...q, options: [...(q.options||[])]})), active: true, created: Date.now() });
     showLoading('Publishing survey…');
     await fbSet(SURVEYS_REF, { list: surveys });
     hideLoading();
+    fbSetFull(DRAFT_REF, { title: '', questions: [] }).catch(() => {});   // published, so the draft is done
     questions = [];
     document.getElementById('survey-title').value = '';
     document.getElementById('question-builder').innerHTML = '';
@@ -13361,6 +13395,198 @@ function downloadCSV(type) {
   a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url);
 }
 window.downloadCSV = downloadCSV;
+
+// ════════════════════════════════════════════════════════
+// FULL BACKUP + RESTORE (Admin → Download Data)
+// ════════════════════════════════════════════════════════
+// The backup is every document in `club`, exactly as stored, so new documents are included
+// without touching this code. Restoring replaces whole documents (never merges), only for the
+// parts ticked, and always downloads a copy of the site as it is now first.
+const BK_APP = 'discordecke-bookclub', BK_LAST = 'dbc_last_backup';
+const _bkLen = x => Array.isArray(x) ? x.length : (x && typeof x === 'object' ? Object.keys(x).length : 0);
+const _bkSum = m => Object.values(m || {}).reduce((n, a) => n + (Array.isArray(a) ? a.length : 0), 0);
+const _bkN = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
+const BK_PARTS = [
+  { id: 'reviews',   name: 'Book reviews',               docs: ['reviews'],                    count: d => _bkN(_bkSum(d.reviews?.map), 'review') },
+  { id: 'progress',  name: 'Reading statuses',           docs: ['readingProgress'],            count: d => _bkN(_bkLen(d.readingProgress?.map), 'member') },
+  { id: 'ballot',    name: "This month's books and votes", docs: ['books', 'votes'],           count: d => `${_bkN(_bkLen(d.books?.list), 'book')}, ${_bkN(_bkLen(d.votes?.map), 'vote')}` },
+  { id: 'archives',  name: 'Past months',                docs: ['archives'],                   count: d => _bkN(_bkLen(d.archives?.list), 'month') },
+  { id: 'surveys',   name: 'Surveys and answers',        docs: ['surveys', 'surveyResponses', 'surveyDraft'], count: d => `${_bkN(_bkLen(d.surveys?.list), 'survey')}, ${_bkN(_bkSum(d.surveyResponses?.map), 'response')}` },
+  { id: 'badges',    name: 'Badge settings and granted badges', docs: ['badgeConfig'],         count: d => _bkN(_bkLen(d.badgeConfig?.customBadges), 'custom badge') },
+  { id: 'quarterly', name: 'Bingo and passports',        docs: ['quarterlyConfig', 'quarterlyConfigDraft', 'quarterlyCards'], count: d => _bkN(_bkLen(d.quarterlyCards?.map), 'current card') },
+  { id: 'penny',     name: "Penny's history with members, and her books", docs: ['pennyData'], count: d => _bkN(Object.keys(d.pennyData || {}).filter(k => !PENNY_SHARED_KEYS.has(k)).length, 'member') },
+  { id: 'artifacts', name: 'Postcard and bookmark images', docs: ['artifacts'], match: id => id.startsWith('artifact'), count: d => _bkN(Object.entries(d).filter(([k, x]) => k.startsWith('artifact') && x && x.dataUrl).length, 'image') },
+  { id: 'settings',  name: 'Site settings, identity fixes, meeting info', docs: ['settings', 'meetingInfo'], count: d => _bkN(_bkLen(d.settings?.identityAliases), 'identity fix', 'identity fixes') },
+];
+let _bkFile = null;    // the backup chosen for restoring
+let _bkBusy = false;
+
+function _bkPartOf(id) { return BK_PARTS.find(p => p.docs.includes(id) || (p.match && p.match(id))) || null; }
+// Which part each document in a backup belongs to. Anything unrecognized goes in "Other".
+function _bkGroup(docs) {
+  const out = {};
+  Object.keys(docs).forEach(id => { const p = _bkPartOf(id); (out[p ? p.id : 'other'] = out[p ? p.id : 'other'] || []).push(id); });
+  return out;
+}
+// Only plain data survives a trip through a file. Stop rather than save something that can't come back.
+function _bkCheckPlain(x, path) {
+  if (x === null || typeof x === 'string' || typeof x === 'boolean') return;
+  if (typeof x === 'number') { if (!Number.isFinite(x)) throw new Error(`"${path}" holds a number that can't be saved`); return; }
+  if (Array.isArray(x)) { x.forEach((y, i) => _bkCheckPlain(y, `${path}[${i}]`)); return; }
+  const proto = typeof x === 'object' ? Object.getPrototypeOf(x) : undefined;
+  if (proto !== Object.prototype && proto !== null) throw new Error(`"${path}" holds something that can't be saved to a file`);
+  Object.keys(x).forEach(k => _bkCheckPlain(x[k], `${path}.${k}`));
+}
+// Straight from the server, never from this browser's copy
+async function _bkFetch() {
+  const snap = await getDocsFromServer(collection(db, 'club'));
+  const docs = {};
+  snap.forEach(d => { docs[d.id] = d.data(); });
+  if (!Object.keys(docs).length) throw new Error('the database came back empty');
+  _bkCheckPlain(docs, 'club');
+  return docs;
+}
+function _bkSave(docs, prefix) {
+  const now = new Date(), p2 = n => String(n).padStart(2, '0');
+  const name = `${prefix}-${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}-${p2(now.getHours())}${p2(now.getMinutes())}.json`;
+  const text = JSON.stringify({ app: BK_APP, kind: 'full-backup', version: 1, createdAt: now.getTime(), docs });
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' })), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  return { name, size: text.length };
+}
+function _bkMsg(text, type) {
+  const el = document.getElementById('bk-msg');
+  if (el) el.innerHTML = text ? `<div class="msg msg-${type}">${esc(text)}</div>` : '';
+}
+const _bkWhen = ts => new Date(ts).toLocaleString('en-US', { month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+function _bkShowLast() {
+  let ts = 0;
+  try { ts = Number(localStorage.getItem(BK_LAST)) || 0; } catch (e) {}
+  const el = document.getElementById('bk-last');
+  if (el) el.textContent = ts ? `Last backup from this device: ${_bkWhen(ts)}` : 'No backup made from this device yet.';
+}
+async function downloadFullBackup() {
+  if (_bkBusy) return;
+  _bkBusy = true; _bkMsg(''); showLoading('Making your backup…');
+  try {
+    const docs = await _bkFetch();
+    const f = _bkSave(docs, 'discordecke-backup');
+    try { localStorage.setItem(BK_LAST, String(Date.now())); } catch (e) {}
+    _bkShowLast();
+    const mb = f.size / 1048576;
+    _bkMsg(`✓ ${f.name} (${mb < 0.1 ? Math.max(1, Math.round(f.size / 1024)) + ' KB' : mb.toFixed(1) + ' MB'}). Check that it's in your downloads.`, 'ok');
+  } catch (e) {
+    _bkMsg(`No backup was made: ${e.message || 'something went wrong'}. Check your connection and try again.`, 'err');
+  } finally { hideLoading(); _bkBusy = false; }
+}
+window.downloadFullBackup = downloadFullBackup;
+
+function _bkParse(text) {
+  let b;
+  try { b = JSON.parse(text); } catch (e) { throw new Error("That file is damaged or isn't a backup file."); }
+  const plain = x => !!x && typeof x === 'object' && !Array.isArray(x);
+  if (!plain(b) || b.app !== BK_APP || b.kind !== 'full-backup' || !plain(b.docs) || !Object.keys(b.docs).length) throw new Error("That isn't a Full Backup file from this site.");
+  if (b.version !== 1) throw new Error('That backup was made by a newer version of the site. Refresh the site and try again.');
+  const LISTS = ['books', 'archives', 'surveys'], MAPS = ['votes', 'reviews', 'readingProgress', 'surveyResponses', 'quarterlyCards'];
+  Object.entries(b.docs).forEach(([id, d]) => {
+    const bad = !/^[A-Za-z0-9_-]+$/.test(id) || /^__.*__$/.test(id) || !plain(d)
+      || (LISTS.includes(id) && d.list !== undefined && !Array.isArray(d.list))
+      || (MAPS.includes(id) && d.map !== undefined && !plain(d.map));
+    if (bad) throw new Error('That backup file looks damaged, so nothing was loaded.');
+  });
+  return b;
+}
+async function backupFileChosen(input) {
+  const file = input.files && input.files[0];
+  input.value = '';                       // so the same file can be picked again
+  if (!file || _bkBusy) return;
+  closeBackupRestore(); _bkMsg('');
+  _bkBusy = true; showLoading('Reading the backup…');
+  try {
+    const b = _bkParse(await file.text());
+    let now = null;
+    try { now = await _bkFetch(); } catch (e) {}
+    _bkFile = b;
+    _bkRenderRestore(now);
+  } catch (e) { _bkMsg(e.message, 'err'); }
+  finally { hideLoading(); _bkBusy = false; }
+}
+window.backupFileChosen = backupFileChosen;
+
+function _bkRenderRestore(now) {
+  const el = document.getElementById('bk-restore'), groups = _bkGroup(_bkFile.docs);
+  const parts = BK_PARTS.concat(groups.other ? [{ id: 'other', name: 'Other saved data', count: () => _bkN(groups.other.length, 'item') }] : []);
+  const rows = parts.map(p => {
+    const has = !!groups[p.id];
+    const sub = !has ? 'Not in this backup'
+      : `In the backup: ${p.count(_bkFile.docs)}${now && p.id !== 'other' ? ` · On the site now: ${p.count(now)}` : ''}`;
+    return `<label style="display:flex;gap:.65rem;align-items:flex-start;padding:.6rem 0;border-top:1px solid var(--line-soft);margin:0;text-transform:none;letter-spacing:normal;font-weight:400;cursor:${has ? 'pointer' : 'default'};${has ? '' : 'opacity:.6;'}">
+      <input type="checkbox" class="bk-part" value="${p.id}" ${has ? '' : 'disabled'} style="width:18px;height:18px;margin:.1rem 0 0;flex:none;">
+      <span style="min-width:0;"><span style="display:block;font-size:.9rem;color:var(--text);">${esc(p.name)}</span><span style="display:block;font-size:.8rem;color:var(--muted);">${esc(sub)}</span></span>
+    </label>`;
+  }).join('');
+  el.innerHTML = `<div style="background:var(--surface-3);border:1px solid var(--line);border-radius:8px;padding:1rem;margin-top:.75rem;">
+    <div style="font-weight:600;color:var(--text);">Backup from ${esc(_bkFile.createdAt ? _bkWhen(_bkFile.createdAt) : 'an unknown date')}</div>
+    <p style="font-size:.85rem;color:var(--text-2);line-height:1.5;margin:.3rem 0 .7rem;">Tick only what you want to put back. Each part you tick goes back to how it was in the backup, so anything members added to it since then is replaced. Your current admin password stays the same.</p>
+    ${rows}
+    <div style="display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.9rem;">
+      <button type="button" class="btn btn-primary" onclick="runBackupRestore()">Restore ticked parts</button>
+      <button type="button" class="btn btn-secondary" onclick="closeBackupRestore()">Cancel</button>
+    </div>
+  </div>`;
+}
+function closeBackupRestore() {
+  _bkFile = null;
+  const el = document.getElementById('bk-restore'); if (el) el.innerHTML = '';
+}
+window.closeBackupRestore = closeBackupRestore;
+
+async function runBackupRestore() {
+  if (_bkBusy || !_bkFile) return;
+  const picked = [...document.querySelectorAll('.bk-part:checked')].map(c => c.value);
+  if (!picked.length) { _bkMsg('Tick at least one part to restore.', 'err'); return; }
+  _bkMsg('');
+  const backup = _bkFile, groups = _bkGroup(backup.docs);
+  const names = picked.map(id => (BK_PARTS.find(p => p.id === id) || { name: 'Other saved data' }).name);
+  _bkBusy = true;
+  let stage = 'before';
+  try {
+    if (!(await dbcConfirm('Restore from this backup?', `This replaces: ${names.join('; ')}. A copy of the site as it is right now downloads first, so you can go back if you need to.`, 'Yes, restore'))) return;
+    showLoading('Saving a copy of the site as it is now…');
+    const now = await _bkFetch();
+    const safety = _bkSave(now, 'discordecke-before-restore');
+    showLoading('Restoring…');
+    const ids = picked.flatMap(p => groups[p] || []);
+    const data = id => {
+      if (id !== 'settings') return backup.docs[id];
+      const cur = now.settings && now.settings.password;   // never bring back an old password
+      return cur ? { ...backup.docs.settings, password: cur } : backup.docs.settings;
+    };
+    // Pictures are big, so they go one at a time. Everything else saves together: all of it or none of it.
+    const isImg = id => typeof backup.docs[id].dataUrl === 'string';
+    stage = 'images';
+    for (const id of ids.filter(isImg)) await fbSetFull(doc(db, 'club', id), data(id));
+    const rest = ids.filter(id => !isImg(id));
+    if (rest.length) {
+      const batch = writeBatch(db);
+      rest.forEach(id => batch.set(doc(db, 'club', id), data(id)));
+      await batch.commit();
+    }
+    _artifactMeta = null;
+    [_artifactImgCache, _artifactImgVer, _bmImgCache].forEach(c => Object.keys(c).forEach(k => delete c[k]));
+    closeBackupRestore();
+    renderAdmin();
+    _bkMsg(`✓ Restored: ${names.join('; ')}. The copy from just before is ${safety.name}, in your downloads.`, 'ok');
+  } catch (e) {
+    console.warn('Restore failed:', e);
+    _bkMsg(stage === 'before'
+      ? `Nothing was changed: ${e.message || 'something went wrong'}. Check your connection and try again.`
+      : 'The restore didn\'t finish. Some pictures may have been put back, but nothing else was changed. Check your connection and try again.', 'err');
+  } finally { hideLoading(); _bkBusy = false; }
+}
+window.runBackupRestore = runBackupRestore;
+_bkShowLast();
 
 // ════════════════════════════════════════════════════════
 // UTILS
