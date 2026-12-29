@@ -2534,6 +2534,10 @@ button.bd-row:hover b{text-decoration:underline;}
         <div class="f-group"><label>Badge Window — Until</label><input type="date" id="bonus-window-end"></div>
       </div>
       <p style="font-size:.75rem;color:var(--soft);margin-top:-.4rem;margin-bottom:.75rem;">Members can read, track, and review this book anytime — the date range only controls the window for earning the limited-time badge. Leave both blank for no deadline.</p>
+      <div class="grid2">
+        <div class="f-group"><label for="bonus-by">Recommended by (optional)</label><input type="text" id="bonus-by" placeholder="e.g. Yevhen Cheberko"></div>
+        <div class="f-group"><label for="bonus-why">What they like about it (optional)</label><input type="text" id="bonus-why"></div>
+      </div>
       <div class="f-group"><label>Admin Note (optional, not shown to members)</label><input type="text" id="bonus-note" placeholder="e.g. Recommended by a Columbus Crew player"></div>
       <button class="btn btn-primary" style="margin-top:.75rem;" onclick="addBonusBook()">Add Bonus Book</button>
       <div id="bonus-book-msg"></div>
@@ -3469,6 +3473,23 @@ function normBook(b) {
     b.suggesters = [{ discord: b.discord||b.suggester||'', email: b.email||'', reason: b.reason||'' }];
   }
   return b;
+}
+
+// Who gets credit for a book. A bonus book can come from someone outside the club (a Crew player,
+// say), so its name is kept in recommendedBy, not suggesters: everyone in suggesters is treated as a member.
+function bookCredits(b) {
+  const o = b.recommendedBy;
+  return o && (o.name || o.reason) ? [{ discord: o.name || '', email: '', reason: o.reason || '', reasonQ: 'like', outside: true }] : normBook(b).suggesters;
+}
+// What's left of an archive label once the book's title and author are taken out:
+// "Bonus Book - Open by Andre Agassi; Cheberko 1 of 1" → "Bonus Book · Cheberko 1 of 1"
+function labelWithoutBooks(label, books) {
+  let s = String(label || '');
+  books.forEach(b => {
+    if (b.author) s = s.replace(`${b.title} by ${b.author}`, () => '');
+    s = s.replace(b.title, () => '');
+  });
+  return s.replace(/\(\s*\)/g, '').split(/[;,|·]/).map(x => x.replace(/^[\s\-–—&:]+|[\s\-–—&:]+$/g, '').replace(/\s+/g, ' ')).filter(Boolean).join(' · ');
 }
 
 // ── Identity resolution ───────────────────────────────────────────────────────
@@ -6421,25 +6442,20 @@ function renderRankings() {
     if (monthName) {
       cleanLabel = monthName;
     } else {
-      let s = a.label;
-      winnerBooks.forEach(b => {
-        if (b.author) s = s.replace(`${b.title} by ${b.author}`, '');
-        s = s.replace(b.title, '').replace(/\s*[-–—&,]\s*$/, '').replace(/^\s*[-–—&,]\s*/, '').trim();
-      });
-      if (s) cleanLabel = s;
+      cleanLabel = labelWithoutBooks(a.label, winnerBooks) || a.label;
     }
     archiveLookup[a.label] = { dual: isDual, winnerBooks, cleanLabel };
     winnerBooks.forEach(b => {
       const rankKey = isDual ? (a.label + '::' + String(b.id)) : a.label;
       const names = [];
-      normBook(b).suggesters.forEach(s => {
-        const n = resolveId(s.discord, s.email, idMap) || s.discord || '';
+      bookCredits(b).forEach(s => {
+        const n = s.outside ? s.discord : resolveId(s.discord, s.email, idMap) || s.discord || '';
         if (n && !names.includes(n)) names.push(n);
       });
       if (names.length) recommenderMap[rankKey] = names.sort((x,y) => x.localeCompare(y));
       if (b.coverUrl) bookCoverMap[rankKey] = b.coverUrl;
       if (b.pageCount) bookPageMap[rankKey] = { pageCount: b.pageCount, pagesFormat: b.pagesFormat || '' };
-      bookReasonsMap[rankKey] = normBook(b).suggesters;
+      bookReasonsMap[rankKey] = bookCredits(b);
     });
   });
 
@@ -8452,9 +8468,9 @@ async function addBonusBook() {
   const book = {
     id: Date.now(),
     title, author,
-    genre: genre || undefined,
-    pageCount: pageCount || undefined,
-    pagesFormat: pageCount ? (pagesFormat || undefined) : undefined,
+    ...(genre ? { genre } : {}),
+    ...(pageCount ? { pageCount, pagesFormat } : {}),
+    ...(v('bonus-by') || v('bonus-why') ? { recommendedBy: { name: v('bonus-by'), reason: v('bonus-why') } } : {}),
     suggesters: []
   };
   const snapshot = {
@@ -8473,7 +8489,7 @@ async function addBonusBook() {
   showLoading('Adding bonus book…');
   await fbSet(ARCHIVES_REF, { list: archives });
   hideLoading();
-  ['bonus-title','bonus-author','bonus-note','bonus-pages'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  ['bonus-title','bonus-author','bonus-note','bonus-pages','bonus-by','bonus-why'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
   ['bonus-genre','bonus-genre2','bonus-pages-format'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
   document.getElementById('bonus-label').value = 'Bonus Book';
   showMsg('bonus-book-msg', `✓ "${title}" added as a standalone bonus book — members can now track, review, and earn a badge for it.`, 'ok');
@@ -12159,9 +12175,10 @@ window.adminCoverPreview = adminCoverPreview;
 window.adminFindCover = adminFindCover;
 
 function editBookCard(book, onSave, onCancel, context) {
-  // context: 'current' or 'archive'
-  const b = normBook(book);
-  const primarySuggester = b.suggesters[0] || {};
+  // context: 'current', 'archive' or 'bonus'
+  // With no suggester yet, show one empty reason box so a name and reason can be added together
+  const credits = bookCredits(book), people = credits.length ? credits : [{}];
+  const primarySuggester = people[0];
   const uid = 'eb-' + book.id;
   return `<div class="ad-form">
     <div class="grid2">
@@ -12180,15 +12197,16 @@ function editBookCard(book, onSave, onCancel, context) {
         ${genreSelect(uid+'-genre', book.genre||'')}
       </div>
       <div class="f-group">
-        <label>First suggested by</label>
+        <label for="${uid}-suggester">${context === 'bonus' ? 'Recommended by' : 'First suggested by'}</label>
         <input type="text" id="${uid}-suggester" value="${esc(primarySuggester.discord||'')}">
+        ${context === 'bonus' ? '<p class="ad-hint" style="margin:.3rem 0 0;">Can be anyone, member or not. It doesn\'t count toward member stats.</p>' : ''}
       </div>
     </div>
     <div style="margin-bottom:.5rem;">
       <div class="ad-h4" style="margin-top:.4rem;">What they like about it</div>
-      ${b.suggesters.map((s, si) => `
+      ${people.map((s, si) => `
         <div class="f-group" style="margin-bottom:.4rem;">
-          <label style="font-weight:400;font-size:.8rem;">${esc(s.discord || 'Suggester ' + (si+1))}</label>
+          <label style="font-weight:400;font-size:.8rem;">${esc(s.discord || (people.length > 1 ? 'Suggester ' + (si+1) : 'Their reason (optional)'))}</label>
           <textarea id="${uid}-reason-${si}" rows="2" placeholder="(no reason given)">${esc(s.reason||'')}</textarea>
         </div>`).join('')}
     </div>
@@ -12276,7 +12294,7 @@ function renderEditCurrentBooks() {
 // One book in an admin list. The edit form is made when it opens
 function _adBookRow(kind, b, fill, tag) {
   const need = tag || (!b.genre ? 'No genre' : '');
-  return adRow({ k: kind + b.id, title: esc(b.title), meta: [esc(b.author || ''), esc(normBook(b).suggesters.map(x => x.discord).filter(Boolean).join(', ')), esc(b.genre || '')].filter(Boolean).join(' · '), tag: need, warn: !!need, lead: _adminThumb(b), fill });
+  return adRow({ k: kind + b.id, title: esc(b.title), meta: [esc(b.author || ''), esc(bookCredits(b).map(x => x.discord).filter(Boolean).join(', ')), esc(b.genre || '')].filter(Boolean).join(' · '), tag: need, warn: !!need, lead: _adminThumb(b), fill });
 }
 function adEditCurrent(d, id) {
   const box = adOpenRow(d), b = box && getBooks().find(x => String(x.id) === id);
@@ -12288,6 +12306,18 @@ window.renderEditCurrentBooks = renderEditCurrentBooks;
 
 function cancelEditCurrentBook() { document.querySelectorAll('#edit-current-books-area details[open]').forEach(d => { d.open = false; }); }
 window.cancelEditCurrentBook = cancelEditCurrentBook;
+
+// Puts the form's name and reasons on the book (b is changed in place)
+function _saveCredits(b, uid, name, bonus) {
+  const reason = si => (document.getElementById(`${uid}-reason-${si}`)?.value || '').trim();
+  if (bonus && !b.suggesters.some(s => s.discord || s.email)) {
+    if (name || reason(0)) b.recommendedBy = { name: name || '', reason: reason(0) }; else delete b.recommendedBy;
+    return;
+  }
+  if (name && !b.suggesters.length) b.suggesters.push({ discord: name, email: '', reason: '' });
+  else if (name) b.suggesters[0].discord = name;
+  b.suggesters.forEach((s, si) => { if (document.getElementById(`${uid}-reason-${si}`)) s.reason = reason(si); });
+}
 
 async function saveCurrentBook(bookId, uid) {
   const title     = document.getElementById(uid+'-title')?.value.trim();
@@ -12314,19 +12344,14 @@ async function saveCurrentBook(bookId, uid) {
   books[idx].title  = title;
   books[idx].author = author;
   if (genre) books[idx].genre = genre; else delete books[idx].genre;
-  if (pageCount) { books[idx].pageCount = pageCount; books[idx].pagesFormat = pagesFormat || undefined; }
+  if (pageCount) { books[idx].pageCount = pageCount; if (pagesFormat) books[idx].pagesFormat = pagesFormat; else delete books[idx].pagesFormat; }
   else { delete books[idx].pageCount; delete books[idx].pagesFormat; }
   const nb = normBook(books[idx]);
   if (coverUrl) {
     books[idx].coverUrl = coverUrl;
     if (palette.length) books[idx].palette = palette; else delete books[idx].palette;
   } else { delete books[idx].coverUrl; delete books[idx].palette; }
-  if (suggester && nb.suggesters.length > 0) nb.suggesters[0].discord = suggester;
-  nb.suggesters.forEach((s, si) => {
-    const reasonEl = document.getElementById(`${uid}-reason-${si}`);
-    if (reasonEl) s.reason = reasonEl.value.trim();
-  });
-  books[idx].suggesters = nb.suggesters;
+  _saveCredits(nb, uid, suggester, false);
   tx.set(BOOKS_REF, { list: books });
   }); } catch (e) { hideLoading(); showMsg(uid+'-msg', 'Save failed: ' + esc(e.message || 'unknown error') + '.', 'err'); return; }
   hideLoading();
@@ -12352,7 +12377,7 @@ function openEditArchiveBook(label, bookId) {
   const book = (archive.books||[]).find(b => String(b.id) === String(bookId));
   if (!book) return;
   // Pass label encoded into the save call
-  form.innerHTML = editBookCard(book, `saveArchiveBook.bind(null,'${_jsAttr(label)}')`, 'cancelEditArchiveBook', 'archive');
+  form.innerHTML = editBookCard(book, `saveArchiveBook.bind(null,'${_jsAttr(label)}')`, 'cancelEditArchiveBook', archive.bonusBook ? 'bonus' : 'archive');
   // Bonus books: let the admin rename the archive label right here
   // (saveArchiveBook moves reviews + badge labels along with it)
   if (archive.bonusBook) {
@@ -12400,7 +12425,7 @@ async function saveArchiveBook(label, bookId, uid) {
   books[bIdx].title  = title;
   books[bIdx].author = author;
   if (genre) books[bIdx].genre = genre; else delete books[bIdx].genre;
-  if (aPageCount) { books[bIdx].pageCount = aPageCount; books[bIdx].pagesFormat = aPagesFormat || undefined; }
+  if (aPageCount) { books[bIdx].pageCount = aPageCount; if (aPagesFormat) books[bIdx].pagesFormat = aPagesFormat; else delete books[bIdx].pagesFormat; }
   else { delete books[bIdx].pageCount; delete books[bIdx].pagesFormat; }
   const nb = normBook(books[bIdx]);
   const aCoverUrl = document.getElementById(uid+'-coverUrl')?.value.trim();
@@ -12409,12 +12434,7 @@ async function saveArchiveBook(label, bookId, uid) {
     const aPalette = await extractPalette(aCoverUrl);
     if (aPalette.length) books[bIdx].palette = aPalette; else delete books[bIdx].palette;
   } else { delete books[bIdx].coverUrl; delete books[bIdx].palette; }
-  if (suggester && nb.suggesters.length > 0) nb.suggesters[0].discord = suggester;
-  nb.suggesters.forEach((s, si) => {
-    const reasonEl = document.getElementById(`${uid}-reason-${si}`);
-    if (reasonEl) s.reason = reasonEl.value.trim();
-  });
-  books[bIdx].suggesters = nb.suggesters;
+  _saveCredits(nb, uid, suggester, !!archives[arcIdx].bonusBook);
   archives[arcIdx].books = books;
   try {
     if (renaming) {
@@ -22817,8 +22837,8 @@ function openAboutBook(label, bookId) {
   const b = a && homeWinners(a).find(x => String(x.id) === String(bookId));
   if (!b) return;
   const idMap = buildIdentityMap();
-  const nameOf = sg => !(sg.discord || sg.email) ? '' : String(resolveId(sg.discord || '', sg.email || '', idMap) || sg.discord || '').replace(/#\d+$/, '');
-  const sgs = normBook(b).suggesters.filter(sg => sg && (sg.discord || sg.email || sg.reason));
+  const nameOf = sg => sg.outside ? sg.discord : !(sg.discord || sg.email) ? '' : String(resolveId(sg.discord || '', sg.email || '', idMap) || sg.discord || '').replace(/#\d+$/, '');
+  const sgs = bookCredits(b).filter(sg => sg && (sg.discord || sg.email || sg.reason));
   const names = [...new Set(sgs.map(nameOf).filter(n => n && !n.includes('@')))];
   const reasons = sgs.filter(sg => String(sg.reason || '').trim());
   const nReviews = homeReviewsFor(a, b, homeWinners(a).length > 1).length;
@@ -22828,7 +22848,7 @@ function openAboutBook(label, bookId) {
     return `<div class="q">${names.length > 1 && n && !n.includes('@') ? `<small>${esc(n)}</small>` : ''}“${esc(String(sg.reason).trim())}”</div>`;
   }).join('');
   const why = names.length || quotes
-    ? `<div class="ab-why">${names.length ? `<div class="who">${a.memberPick ? 'Picked' : 'Suggested'} by <strong>${esc(names.join(', '))}</strong></div>` : ''}${quotes}</div>` : '';
+    ? `<div class="ab-why">${names.length ? `<div class="who">${a.bonusBook ? 'Recommended' : a.memberPick ? 'Picked' : 'Suggested'} by <strong>${esc(names.join(', '))}</strong></div>` : ''}${quotes}</div>` : '';
   const wrap = document.createElement('div');
   wrap.className = 'dbc-modal';
   wrap.innerHTML = `<div class="dbc-modal-box ab-box" role="dialog" aria-modal="true" aria-labelledby="ab-title">
