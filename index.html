@@ -21408,6 +21408,19 @@ function renderQuarterlyAdmin() {
       <div id="qa-admin-ctrl-msg" style="margin-top:.5rem;"></div>
     </div>`;
 
+    // Name and dates of the quarter members see now (a promoted draft fills these in too)
+    html += `<div class="card">
+      <h3 style="font-family:'Playfair Display',serif;font-size:1.1rem;margin-bottom:.35rem;">Current Quarter Details</h3>
+      <p style="font-size:.85rem;color:var(--muted);margin-bottom:.75rem;">Home shows the end date to members as "Ends ${cfg.endDate && homeYmdMs(cfg.endDate) ? esc(homeDateLabel(homeYmdMs(cfg.endDate))) : '(no date yet)'}". It's only a reminder: nothing closes by itself on that day.</p>
+      <div class="f-group"><label for="qa-live-name">Quarter Name</label><input type="text" id="qa-live-name" value="${esc(cfg.quarterName || '')}" placeholder="e.g. Q1 2027 Bingo"></div>
+      <div class="grid2" style="margin-bottom:.75rem;">
+        <div class="f-group" style="margin:0;"><label for="qa-live-start">Start Date</label><input type="date" id="qa-live-start" value="${esc(cfg.startDate || '')}"></div>
+        <div class="f-group" style="margin:0;"><label for="qa-live-end">End Date</label><input type="date" id="qa-live-end" value="${esc(cfg.endDate || '')}"></div>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" onclick="qaAdminSaveLiveMeta()">Save Details</button>
+      <div id="qa-live-meta-msg" role="status" style="margin-top:.4rem;"></div>
+    </div>`;
+
     // Archive this quarter form
     const qArchives = cfg.archives || [];
     html += `<div class="card">
@@ -22237,6 +22250,21 @@ async function qaAdminSaveStampCounts() {
   setTimeout(renderQuarterlyAdmin, 200);
 }
 window.qaAdminSaveStampCounts = qaAdminSaveStampCounts;
+
+// Name and dates only. Members' cards, the board and the stamps aren't touched.
+async function qaAdminSaveLiveMeta() {
+  const val = id => (document.getElementById(id)?.value || '').trim();
+  const name = val('qa-live-name'), start = val('qa-live-start'), end = val('qa-live-end');
+  if (!name) { showMsg('qa-live-meta-msg', 'Please give the quarter a name.', 'err'); return; }
+  if (start && end && end < start) { showMsg('qa-live-meta-msg', 'The end date is before the start date.', 'err'); return; }
+  const patch = { quarterName: name, startDate: start, endDate: end };
+  try { await fbSet(QUARTERLY_CONFIG_REF, patch); }
+  catch (e) { showMsg('qa-live-meta-msg', 'That didn\'t save. Check your connection and try again.', 'err'); return; }
+  Object.assign(CACHE.quarterlyConfig, patch);
+  renderQuarterlyAdmin();
+  showMsg('qa-live-meta-msg', '✓ Saved. Members see it right away.', 'ok');
+}
+window.qaAdminSaveLiveMeta = qaAdminSaveLiveMeta;
 
 // ── Draft setup functions ──────────────────────────────
 async function qaAdminSaveDraftMeta() {
