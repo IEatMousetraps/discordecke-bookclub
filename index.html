@@ -1308,6 +1308,36 @@ button.pf-bdg{cursor:pointer;}
 .pf-bdg .ds{font-size:.76rem;color:var(--muted);margin-top:.15rem;line-height:1.35;}
 .pf-bdg .tr{font-size:.62rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--link);margin-bottom:.1rem;}
 .pf-bdg .mm{font-size:.72rem;color:var(--link);font-weight:600;text-decoration:underline;margin-top:.3rem;}
+/* What's behind a badge */
+.pf-bdg .bdl{display:block;font-size:.82rem;color:var(--link);font-weight:600;text-decoration:underline;text-underline-offset:2px;margin-top:.45rem;}
+button.pf-bdg:hover{border-color:var(--link);}
+button.pf-bdg:focus-visible,.bd-box button:focus-visible,.bd-box summary:focus-visible{outline:3px solid var(--link);outline-offset:2px;}
+.bd-box{display:flex;flex-direction:column;overflow:hidden;color:var(--text);}
+.bd-top{display:flex;gap:.9rem;align-items:flex-start;flex:none;}
+.bd-top h2{font-family:'Playfair Display',serif;font-size:1.35rem;line-height:1.25;}
+.dbc-modal-box .bd-top p{font-size:.92rem;line-height:1.45;margin-top:.2rem;color:var(--muted);}
+.bd-body{overflow:auto;margin:1rem -1.25rem 0;padding:0 1.25rem 4px;border-top:1px solid var(--line);outline:none;}
+.bd-box .dbc-modal-bts{flex:none;margin:0 -1.25rem;padding:.9rem 1.25rem 0;border-top:1px solid var(--line);}
+.bd-body section{margin-top:1.1rem;}
+.bd-body h3{font-size:1.05rem;display:flex;flex-wrap:wrap;gap:0 .7rem;justify-content:space-between;align-items:baseline;overflow-wrap:anywhere;}
+.bd-body h3 span{font-weight:500;font-size:.88rem;color:var(--muted);}
+.bd-body h4{font:600 .9rem 'DM Sans',sans-serif;margin-top:.6rem;}
+.dbc-modal-box .bd-note{font-size:.9rem;line-height:1.45;color:var(--muted);margin-top:.5rem;}
+.bd-row{display:flex;gap:.8rem;align-items:center;width:100%;min-height:64px;padding:.5rem 0;background:none;border:none;border-bottom:1px solid var(--line);text-align:left;font-family:'DM Sans',sans-serif;color:var(--text);}
+button.bd-row{cursor:pointer;}
+button.bd-row:hover b{text-decoration:underline;}
+.bd-row .hm-cover{width:36px;height:54px;flex:none;font-size:0;border-radius:4px;}
+.bd-row .tx{flex:1;min-width:0;}
+.bd-row b{display:block;font-size:.95rem;line-height:1.3;overflow-wrap:anywhere;}
+.bd-row small{display:block;font-size:.85rem;line-height:1.4;color:var(--muted);margin-top:.1rem;}
+.bd-row .go{flex:none;font-size:.85rem;font-weight:600;color:var(--link);}
+.bd-pair{margin-top:.6rem;}
+.dbc-modal-box .bd-pair p{font-size:.88rem;font-weight:600;color:var(--text);}
+.bd-chips{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.6rem;}
+.bd-chips span{font-size:.88rem;font-weight:600;padding:.25rem .75rem;border-radius:20px;background:var(--tint-gold);color:var(--text);}
+.bd-chips .off{background:var(--surface-2);font-weight:500;}
+.bd-fold summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:.92rem;font-weight:600;color:var(--link);text-decoration:underline;text-underline-offset:3px;}
+.bd-link{background:none;border:none;min-height:44px;margin-top:.7rem;padding:0;color:var(--link);font:600 .92rem 'DM Sans',sans-serif;text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer;}
 .pf-bdg.locked{background:var(--surface-3);border-style:dashed;}
 .pf-bdg .pg{display:block;margin-top:.45rem;}
 .pf-bdg .pg-bar{display:block;height:5px;border-radius:3px;background:var(--surface-2);overflow:hidden;}
@@ -8904,6 +8934,9 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
   let dnfCount=0, dnsCount=0, reviewsWithRating=0, surveysCompleted=0;
   let nightOwlCount=0, earlyBird=0, top1WinCount=0, top1VoteCount=0;
   let oneStarCount=0, genreLoyalist=false, speedFinishCount=0, lastMinuteCount=0;
+  // The books behind the counts, shown when a member taps the badge (see openBadgeDetail)
+  const detail = { suggest: {}, high: {}, finish: {}, rated: {}, same: {}, years: {}, both: [], noThoughts: [], winners: [], status: myProgress };
+  const _dAdd = (o, k, v) => (o[k] = o[k] || []).push(v);
   const finishedBookIds = new Set(); // all book IDs currently marked finished in My Progress
   const bookFinishTs = {}; // bookId -> finish timestamp, used for limited-time book badges
   const dnfBookIds = new Set(); // track DNF book IDs from progress to avoid double-counting
@@ -9119,6 +9152,7 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
     // Older reviews didn't store which book they were for: two of them still counts
     const legacy = !reviewedIds.size && mine.length >= ids.length;
     if (readBoth || ids.every(id => reviewedIds.has(id)) || legacy) whyNotBoth++;
+    else detail.both.push({ a, books: winnerBooks });
   });
 
   // ── Genre Loyalist: cross-reference reviews with archive winner genres ──
@@ -9137,7 +9171,7 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
           : null;
         const booksToCredit = reviewedBook ? [reviewedBook] : winnerBooksArc;
         booksToCredit.forEach(b => {
-          badgeGenres(b.genre).forEach(gk => { genreHighRatings[gk] = (genreHighRatings[gk]||0)+1; });
+          badgeGenres(b.genre).forEach(gk => { genreHighRatings[gk] = (genreHighRatings[gk]||0)+1; _dAdd(detail.high, gk, { a: aw.archive, b, rating: rat }); });
         });
       }
     });
@@ -9196,6 +9230,7 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
         if (resolveId(s.discord,s.email,idMap)!==myName) return;
         badgeGenres(b.genre).forEach(g => {
           genreSuggestCounts[g] = (genreSuggestCounts[g]||0)+1;
+          _dAdd(detail.suggest, g, { a, b });
         });
       });
     });
@@ -9224,11 +9259,12 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
 
   // ── Comfort Zone: finished 3+ winners in same genre ──
   const genreFinishCounts = {};
-  archiveWinners.forEach(({winnerBooks:winnerBooks3}) => {
+  archiveWinners.forEach(({archive:a, winnerBooks:winnerBooks3}) => {
     winnerBooks3.forEach(b => {
       if (!badgeDone(myProgress[b.id])) return;
       badgeGenres(b.genre).forEach(g => {
         genreFinishCounts[g] = (genreFinishCounts[g]||0)+1;
+        _dAdd(detail.finish, g, { a, b });
       });
     });
   });
@@ -9251,16 +9287,27 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
       // Co-winner month without a stored book: only credit if both books share the genre
       const books = one ? [one] : aw2.winnerBooks;
       const sets = books.map(b => new Set(badgeGenres(b.genre)));
-      [...sets[0] || []].filter(g => sets.every(st => st.has(g))).forEach(g => genresRatedSet.add(g));
+      [...sets[0] || []].filter(g => sets.every(st => st.has(g))).forEach(g => { genresRatedSet.add(g); detail.rated[g] = true; });
     });
   });
 
   // ── Pen Pal: written thoughts on 5+ reviews ──
   let penPalCount = 0;
-  Object.values(allReviews).forEach(entries => {
+  const reviewedOf = {}; // month label -> this member's reviews
+  Object.entries(allReviews).forEach(([monthLabel, entries]) => {
     (entries||[]).forEach(r => {
       if (resolveId(r.discord,r.email,idMap)!==myName) return;
+      _dAdd(reviewedOf, monthLabel, r);
       if ([r.why, r.dnfWhy].filter(Boolean).join(' ').trim().length > 0) penPalCount++;
+    });
+  });
+  archiveWinners.forEach(({archive:a, winnerBooks}) => {
+    const mine = reviewedOf[a.label] || [];
+    winnerBooks.forEach(b => {
+      // Older two-book reviews didn't store which book they were for, so they can't be matched to one
+      const r = mine.find(x => winnerBooks.length < 2 || String(x.bookId || '') === String(b.id));
+      detail.winners.push({ a, b, status: myProgress[b.id] || '', reviewed: !!r || (winnerBooks.length > 1 && mine.some(x => !x.bookId)) });
+      if (r && !String(r.why || '').trim() && !String(r.dnfWhy || '').trim()) detail.noThoughts.push({ a, b, rating: countedRating(r) });
     });
   });
 
@@ -9287,6 +9334,8 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
         if (!key) return;
         if (!suggestByTitle[key]) suggestByTitle[key] = new Set();
         suggestByTitle[key].add(a.label);
+        const dt = detail.same[key] = detail.same[key] || { b, months: [] };
+        if (!dt.months.includes(a.label)) dt.months.push(a.label);
       });
     });
   });
@@ -9322,7 +9371,9 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
     if (!yearFinish[year]) yearFinish[year] = { total:0, finished:0 };
     // Counted by month: finishing either book in a two-winner month covers that month
     yearFinish[year].total++;
-    if (winnerBooks.some(b => badgeDone(myProgress[b.id]))) yearFinish[year].finished++;
+    const monthDone = winnerBooks.some(b => badgeDone(myProgress[b.id]));
+    if (monthDone) yearFinish[year].finished++;
+    _dAdd(detail.years, year, { a, books: winnerBooks, done: monthDone });
   });
   coverToCover = Object.values(yearFinish).some(y => y.total >= 10 && y.finished >= y.total);
 
@@ -9557,8 +9608,8 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
     }
     return best;
   };
-  const _yearNow = String(new Date().getFullYear());
-  const _ctcYear = yearFinish[_yearNow] ? _yearNow : Object.keys(yearFinish).sort().pop();
+  // Cover to Cover: show the year they're closest in, so 2026 doesn't vanish on January 1
+  const _ctcYear = (_bdYears({ detail })[0] || {}).year;
   const progressExtras = {
     brokenClockMisses: consecutiveMisses,
     bestConsistencyWindow: _bestWindow(monthVoted),
@@ -9570,7 +9621,7 @@ function computeMemberProfile(discord, email, _prebuilt = {}) {
     coverToCoverYear: _ctcYear || '',
     coverToCoverFinished: _ctcYear ? yearFinish[_ctcYear].finished : 0,
     coverToCoverTotal: _ctcYear ? yearFinish[_ctcYear].total : 0,
-    glassHalfFullRatings, glassHalfFullValid,
+    glassHalfFullRatings, glassHalfFullValid, detail,
   };
 
   return {
@@ -10197,9 +10248,192 @@ function pfBadgeProgressHtml(b, profile) {
   const pct = Math.round((have / need) * 100);
   return `<span class="pg"><span class="pg-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${need}" aria-valuenow="${have}" aria-label="${esc(b.name)} progress"><i style="width:${pct}%"></i></span><span class="pg-t"><b>${have} of ${need}</b>${note ? ' · ' + esc(note) : ''}</span></span>`;
 }
+// ── What's behind a badge ─────────────────────────────────────
+// Tapping one of these badge cards shows the books or genres it's counting. The lists (profile.detail)
+// are filled in by computeMemberProfile in the same places that count for the badge, so they always agree.
+const BADGE_GENRE_GOAL = {
+  'genre-champion':   { src: 'suggest', need: 3, unit: ['suggestion', 'suggestions'] },
+  'genre-specialist': { src: 'suggest', need: 5, unit: ['suggestion', 'suggestions'] },
+  'genre-loyalist':   { src: 'high',    need: 3, unit: ['high rating', 'high ratings'] },
+  'comfort-zone':     { src: 'finish',  need: 3, unit: ['book finished', 'books finished'] },
+};
+const _bdSize = o => Object.keys(o).length;
+// The link line on the card. No line means there's nothing to show yet, and the card isn't a button.
+const BADGE_DETAIL_LINK = {
+  'cover-to-cover':     (p, earned) => !earned && _bdYears(p).length ? 'See which books' : '',
+  'why-not-both':       (p, earned) => !earned && p.detail.both.length ? 'See which books' : '',
+  'genre-champion':     p => _bdSize(p.detail.suggest) ? 'See your genres' : '',
+  'genre-specialist':   p => _bdSize(p.detail.suggest) ? 'See your genres' : '',
+  'librarian':          p => _bdSize(p.detail.suggest) ? 'See your genres' : '',
+  'genre-loyalist':     p => _bdSize(p.detail.high) ? 'See your genres' : '',
+  'comfort-zone':       p => _bdSize(p.detail.finish) ? 'See your genres' : '',
+  'adventurous-reader': p => _bdSize(p.detail.rated) ? 'See your genres' : '',
+  'pen-pal':            (p, earned) => !earned && (p.detail.noThoughts.length || _bdUnreviewed(p).length) ? 'See which reviews' : '',
+  'try-try-again':      p => p.maxSameBookMonths >= 2 ? 'See your repeats' : '',
+};
+function badgeDetailLink(badgeId, profile, earned) {
+  const fn = BADGE_DETAIL_LINK[badgeId];
+  try { return fn && profile && profile.detail ? fn(profile, earned) : ''; } catch (e) { return ''; }
+}
+function _bdGenreName(key) {
+  return GENRE_NAMES.find(n => n.toLowerCase() === key) || key.replace(/(^|[\s-])\w/g, c => c.toUpperCase());
+}
+const _bdMonth = a => a.bonusBook ? 'Bonus book' : archiveMonthName(a.label) || a.label;
+const _bdList = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+// Years someone can still earn Cover to Cover in, the closest first: this year, and finished years with enough months
+function _bdYears(p) {
+  const now = String(new Date().getFullYear());
+  return Object.entries(p.detail.years)
+    .filter(([y, ms]) => y >= now || (ms.length >= 10 && ms.some(m => m.done)))
+    .map(([y, ms]) => ({ year: y, months: ms, done: ms.filter(m => m.done).length }))
+    .sort((a, b) => b.done / Math.max(b.months.length, 10) - a.done / Math.max(a.months.length, 10) || b.year.localeCompare(a.year));
+}
+function _bdUnreviewed(p) {
+  return p.detail.winners.filter(x => badgeDone(x.status) && !x.reviewed);
+}
+// One book. go: 'about' (default) opens About this book, 'review' opens the review form, '' isn't tappable
+function _bdRow(a, b, sub, go = 'about', act = '') {
+  const inner = `${homeCoverHtml(b)}<span class="tx"><b>${esc(b.title)}</b><small>${esc(sub)}</small></span>${go ? `<span class="go">${esc(act || 'About')} ›</span>` : ''}`;
+  return go
+    ? `<button type="button" class="bd-row" data-bd-go="${go}" data-label="${esc(a.label)}" data-about="${esc(String(b.id))}">${inner}</button>`
+    : `<div class="bd-row">${inner}</div>`;
+}
+const _bdStatus = s => s ? PROGRESS_LABELS[s] || s : 'Not marked yet';
+const _bdChips = (keys, off) => `<div class="bd-chips">${keys.map(k => `<span${off ? ' class="off"' : ''}>${esc(_bdGenreName(k))}</span>`).join('')}</div>`;
+const _bdFold = (title, body) => `<details class="bd-fold"><summary>${esc(title)}</summary>${body}</details>`;
+const _bdMore = (rows, n) => rows.slice(0, n).join('') + (rows.length > n ? _bdFold(`Show ${rows.length - n} more`, rows.slice(n).join('')) : '');
+
+function _bdBody(id, p) {
+  const d = p.detail, goal = BADGE_GENRE_GOAL[id];
+  const reading = '<button type="button" class="bd-link" data-bd-reading>Finished one already? Mark it in My Reading ›</button>';
+
+  if (id === 'cover-to-cover') {
+    const now = String(new Date().getFullYear());
+    return _bdYears(p).map(({ year, months, done }) => {
+      const left = months.filter(m => !m.done);
+      const rows = left.map(({ a, books }) => books.length > 1
+        ? `<div class="bd-pair"><p>${esc(_bdMonth(a))}: either book counts</p>${books.map(b => _bdRow(a, b, _bdStatus(p.detail.status[b.id]))).join('')}</div>`
+        : books.map(b => _bdRow(a, b, `${_bdMonth(a)} · ${_bdStatus(p.detail.status[b.id])}`)).join('')).join('');
+      const got = months.filter(m => m.done).map(m => _bdMonth(m.a).replace(/ \d{4}$/, ''));
+      const note = !left.length ? `You're caught up. ${year === now ? 'Keep going as new books are picked.' : ''}`
+        : year < now ? `The year is over, but finishing ${left.length === 1 ? 'this one' : 'these'} still counts.` : '';
+      return `<section><h3>${year}<span>${done} of ${_bdList(months.length, 'month', 'months')}</span></h3>${note ? `<p class="bd-note">${note}</p>` : ''}${rows ? `<h4>Still to finish</h4>${rows}` : ''}${got.length ? `<p class="bd-note">Done: ${esc(got.join(', '))}</p>` : ''}</section>`;
+    }).join('') + reading;
+  }
+
+  if (id === 'why-not-both') {
+    return `<p class="bd-note">Finish both books from any one of these months. Reviewing both counts too.</p>` + d.both.map(({ a, books }) =>
+      `<section><h3>${esc(_bdMonth(a))}<span>${books.filter(b => badgeDone(d.status[b.id])).length} of ${books.length} finished</span></h3>${books.map(b => _bdRow(a, b, _bdStatus(d.status[b.id]))).join('')}</section>`).join('') + reading;
+  }
+
+  if (goal) {
+    const src = d[goal.src];
+    const keys = Object.keys(src).sort((x, y) => src[y].length - src[x].length || x.localeCompare(y));
+    const top = src[keys[0]].length;
+    const sub = x => goal.src === 'high' ? `${_bdMonth(x.a)} · ${x.rating}★` : _bdMonth(x.a);
+    const block = k => {
+      const n = src[k].length, left = goal.need - n;
+      return `<section><h3>${esc(_bdGenreName(k))}<span>${_bdList(n, ...goal.unit)}${left > 0 ? ` · ${left} to go` : ' ✓'}</span></h3>${src[k].map(x => _bdRow(x.a, x.b, sub(x), goal.src === 'suggest' ? '' : 'about')).join('')}</section>`;
+    };
+    const big = keys.filter(k => src[k].length > 1), small = keys.filter(k => src[k].length === 1);
+    let html = big.map(block).join('');
+    if (small.length) html += `<section><h3>${big.length ? 'Just one so far' : 'One each so far'}</h3>${_bdChips(small, true)}</section>`;
+    // Comfort Zone: what to read next in the genre(s) they're closest in
+    if (id === 'comfort-zone' && top < goal.need) {
+      const near = keys.filter(k => src[k].length === top).slice(0, 5);
+      const next = d.winners.filter(x => !badgeDone(x.status)).map(x => ({ x, g: badgeGenres(x.b.genre).filter(g => near.includes(g)) })).filter(o => o.g.length);
+      html = `<section><h3>Club books that would help</h3>${next.length
+        ? _bdMore(next.map(o => _bdRow(o.x.a, o.x.b, `${o.g.map(_bdGenreName).join(', ')} · ${_bdStatus(o.x.status)}`)), 6)
+        : '<p class="bd-note">You\'ve finished every club book in your closest genre. Watch for the next one!</p>'}</section>${html}${reading}`;
+    }
+    return html;
+  }
+
+  if (id === 'librarian') {
+    const mine = Object.keys(d.suggest).sort(), rest = GENRE_NAMES.map(n => n.toLowerCase()).filter(k => badgeGenres(k).length && !d.suggest[k]);
+    return `<section><h3>You've suggested<span>${_bdList(mine.length, 'genre', 'genres')}</span></h3>${_bdChips(mine)}</section>
+      <section>${_bdFold(`Genres you haven't tried yet (${rest.length})`, _bdChips(rest, true))}</section>`;
+  }
+
+  if (id === 'adventurous-reader') {
+    const mine = Object.keys(d.rated).sort();
+    const fresh = d.winners.map(x => ({ x, g: badgeGenres(x.b.genre).filter(g => !d.rated[g]) })).filter(o => o.g.length);
+    const adds = o => `Adds ${o.g.map(_bdGenreName).join(', ')}`;
+    const ready = fresh.filter(o => badgeDone(o.x.status)), next = fresh.filter(o => !badgeDone(o.x.status));
+    let html = `<section><h3>You've rated<span>${_bdList(mine.length, 'genre', 'genres')}</span></h3>${_bdChips(mine)}</section>`;
+    if (p.genresRated < 8) {
+      if (ready.length) html += `<section><h3>Finished, just needs a rating</h3>${ready.map(o => _bdRow(o.x.a, o.x.b, adds(o), 'review', 'Rate it')).join('')}</section>`;
+      if (next.length) html += `<section><h3>Club books in new genres</h3>${_bdMore(next.map(o => _bdRow(o.x.a, o.x.b, adds(o))), 6)}</section>`;
+    }
+    return html;
+  }
+
+  if (id === 'pen-pal') {
+    const todo = _bdUnreviewed(p);
+    return `<p class="bd-note">Any review with a few written words counts.</p>`
+      + (d.noThoughts.length ? `<section><h3>Reviews without written thoughts</h3><p class="bd-note">A new review replaces your old one, so fill in your rating again too.</p>${d.noThoughts.map(x => _bdRow(x.a, x.b, [_bdMonth(x.a), x.rating ? `${x.rating}★` : 'No rating'].join(' · '), 'review', 'Add yours')).join('')}</section>` : '')
+      + (todo.length ? `<section><h3>Finished, not reviewed yet</h3>${_bdMore(todo.map(x => _bdRow(x.a, x.b, _bdMonth(x.a), 'review', 'Review')), 6)}</section>` : '');
+  }
+
+  if (id === 'try-try-again') {
+    const won = new Set(d.winners.map(x => normTitleKey(String(x.b.title || '').split(':')[0])));
+    return Object.entries(d.same).filter(([, x]) => x.months.length >= 2).sort((x, y) => y[1].months.length - x[1].months.length).map(([k, x]) => {
+      const left = 3 - x.months.length;
+      return `<section><h3>${esc(x.b.title)}<span>${x.months.length} months${left > 0 && !won.has(k) ? ` · ${left} to go` : left <= 0 ? ' ✓' : ''}</span></h3>${_bdRow({ label: '' }, x.b, x.months.map(m => archiveMonthName(m) || m).join(', '), '')}${left > 0 && won.has(k) ? '<p class="bd-note">The club has already read this one.</p>' : ''}</section>`;
+    }).join('');
+  }
+  return '';
+}
+
+function openBadgeDetail(badgeId) {
+  if (!_bgIdentity || document.querySelector('.bd-modal')) return;
+  const p = computeMemberProfile(_bgIdentity.discord, _bgIdentity.email);
+  const badge = getAllBadges({ includeHidden: true, includeDisabled: true }).find(b => b.id === badgeId);
+  if (!badge || !p.detail) return;
+  const earned = hasBadge(badgeId, p, normEmail(_bgIdentity.email) || normId(_bgIdentity.discord));
+  if (!badgeDetailLink(badgeId, p, earned)) return;
+  const desc = String((typeof badge.desc === 'function' ? badge.desc(null) : badge.desc) || '');
+  const wrap = document.createElement('div');
+  wrap.className = 'dbc-modal bd-modal';
+  wrap.innerHTML = `<div class="dbc-modal-box ab-box bd-box" role="dialog" aria-modal="true" aria-labelledby="bd-title">
+    <div class="bd-top"><span class="pf-md" aria-hidden="true">${pfBadgeIcon(badge)}</span><div><h2 id="bd-title">${esc(badge.name)}</h2><p>${earned ? 'You\'ve earned this one! ' : ''}${esc(desc)}</p></div></div>
+    <div class="bd-body" tabindex="-1">${_bdBody(badgeId, p)}</div>
+    <div class="dbc-modal-bts"><span></span><button type="button" class="dbc-yes" data-bd-close>Close</button></div>
+  </div>`;
+  const close = (refocus) => {
+    document.removeEventListener('keydown', onKey); wrap.remove();
+    const back = refocus && [...document.querySelectorAll('.section.active [data-badge-detail]')].find(x => x.dataset.badgeDetail === badgeId);
+    if (back) back.focus({ preventScroll: true });
+  };
+  const onKey = e => {
+    if (!wrap.isConnected) { document.removeEventListener('keydown', onKey); return; }
+    if ([...document.querySelectorAll('.dbc-modal')].pop() !== wrap) return; // About this book is open on top
+    if (e.key === 'Escape') { close(true); return; }
+    if (e.key !== 'Tab') return;
+    const f = [...wrap.querySelectorAll('button, summary')].filter(x => x.offsetParent), i = f.indexOf(document.activeElement);
+    e.preventDefault();
+    f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+  };
+  wrap.addEventListener('click', e => {
+    if (e.target === wrap || e.target.closest('[data-bd-close]')) { close(true); return; }
+    if (e.target.closest('[data-bd-reading]')) { close(); goProfileSubTab('reading'); return; }
+    const row = e.target.closest('[data-bd-go]');
+    if (!row) return;
+    const { label, about, bdGo } = row.dataset;
+    if (bdGo === 'about') { openAboutBook(label, about); return; }
+    const a = getArchives().find(x => x.label === label);
+    close(); goToReviewForm(label, a && homeWinners(a).length > 1 ? about : '');
+  });
+  document.addEventListener('keydown', onKey);
+  document.body.appendChild(wrap);
+  wrap.querySelector('[data-bd-close]').focus({ preventScroll: true });
+}
+window.openBadgeDetail = openBadgeDetail;
+
 function pfBadgeCard(b, isEarned, profile) {
   const tierLabel = { bronze: 'Bronze', silver: 'Silver', gold: 'Gold' };
   const desc = String((typeof b.desc === 'function' ? b.desc(isEarned ? profile : null) : b.desc) || '').replace(/\s*\(from Mar \d+, \d{4}\)/g, '');
+  const detailLink = badgeDetailLink(b.id, profile, isEarned);
   const isMirror = isEarned && b.id === 'mirror-mirror' && profile && (profile.mirrorMatches || []).length > 0;
   if (isMirror) _mirrorModalMatches = profile.mirrorMatches.slice();
   const inner = `<span class="pf-md" aria-hidden="true">${pfBadgeIcon(b)}</span>
@@ -10209,9 +10443,12 @@ function pfBadgeCard(b, isEarned, profile) {
       <span class="ds" style="display:block;">${esc(desc)}</span>
       ${isEarned ? '' : pfBadgeProgressHtml(b, profile)}
       ${isMirror ? '<span class="mm" style="display:block;">See all matches ›</span>' : ''}
+      ${detailLink ? `<span class="bdl">${detailLink} ›</span>` : ''}
     </span>`;
   return isMirror
     ? `<button type="button" class="pf-bdg" onclick="openMirrorMatchesModal()" title="See everyone you've matched with">${inner}</button>`
+    : detailLink
+    ? `<button type="button" class="pf-bdg${isEarned ? '' : ' locked'}" data-badge-detail="${esc(b.id)}" onclick="openBadgeDetail('${_jsAttr(b.id)}')">${inner}</button>`
     : `<div class="pf-bdg${isEarned ? '' : ' locked'}">${inner}</div>`;
 }
 function pfCatOf(b) { return b.category || BADGE_CATEGORY_MAP[b.id] || (b.adminOnly ? 'admin' : b.custom ? 'admin' : 'fun'); }
@@ -21978,7 +22215,7 @@ function openAboutBook(label, bookId) {
   const close = () => {
     document.removeEventListener('keydown', onKey); wrap.remove();
     // The page may have redrawn while this was open, so find the button again
-    const back = [...document.querySelectorAll('.section.active [data-about]')].find(x => x.dataset.about === String(b.id));
+    const back = [...document.querySelectorAll('.bd-modal [data-about]'), ...document.querySelectorAll('.section.active [data-about]')].find(x => x.dataset.about === String(b.id));
     if (back) back.focus({ preventScroll: true });
   };
   const onKey = e => {
@@ -21990,7 +22227,7 @@ function openAboutBook(label, bookId) {
   };
   wrap.addEventListener('click', e => {
     if (e.target === wrap || e.target.closest('[data-ab-close]')) close();
-    else if (e.target.closest('[data-ab-reviews]')) { close(); openBookReviews(a.label, b.id); }
+    else if (e.target.closest('[data-ab-reviews]')) { close(); document.querySelector('.bd-modal')?.remove(); openBookReviews(a.label, b.id); }
   });
   document.addEventListener('keydown', onKey);
   document.body.appendChild(wrap);
