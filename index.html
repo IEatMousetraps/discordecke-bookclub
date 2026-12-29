@@ -3491,7 +3491,7 @@ function _navOnPop(e) {
   _navKey = (e.state && e.state.navKey) || _navNewKey();
   if (!e.state || !e.state.navKey) history.replaceState({ navKey: _navKey }, '', location.hash || location.pathname + location.search);
   const seen = _navSeen[_navKey], view = seen && seen.tab === id ? seen.view : null;
-  if (view && id === 'rankings') { _rankingsYearSel = view.year; _rankingsPage = view.page; }
+  if (view && id === 'rankings') { _rankingsPicked = true; _rankingsYearSel = view.year; _rankingsPage = view.page; }
   if (view && id === 'analysis') { _metricsYearSel = view.year; _mxJumpLabel = view.month; }
   if (view && id === 'profile') _pfTab = view.sub;
   closeMoreMenu();
@@ -6482,7 +6482,20 @@ function renderAnalysisReviews() {
 // ════════════════════════════════════════════════════════
 // 'this' = the currentYear; a number = that past year's archive sub-tab
 let _rankingsYearSel = 'this'; // also 'all' (All Time) or 'bonus' (Bonus Books)
+let _rankingsPicked = false;   // true once a year is chosen, by a tap, a link or the default below
 let _rankingsJumpKey = null;
+function _yearHasReviews(y) {
+  const labels = new Set(getArchives().filter(a => !a.bonusBook && getArchiveYear(a) === y).map(a => a.label));
+  return Object.entries(getReviews()).some(([l, rs]) => labels.has(l) && (rs || []).length);
+}
+// Early in a year there's nothing to rank yet, so open on last year's archive until the first review.
+// Decided once per visit, so the page doesn't switch years while someone is reading it.
+function _rankingsDefaultYear() {
+  if (_rankingsPicked || !_homeLoaded.has('settings') || !_homeLoaded.has('archives') || !_homeLoaded.has('reviews')) return;
+  _rankingsPicked = true;
+  const last = getPastArchiveYears()[0];
+  if (_rankingsYearSel === 'this' && last && !_yearHasReviews(getCurrentYear())) _rankingsYearSel = last;
+}
 // From Book Club Metrics: open Rankings & Reviews on the right year and page,
 // expand that book's member reviews and scroll to it.
 function openBookReviews(label, bookId) {
@@ -6491,6 +6504,7 @@ function openBookReviews(label, bookId) {
   const isDual = (a.dualWinners || []).length > 0;
   const key = isDual ? label + '::' + String(bookId) : label;
   const y = getArchiveYear(a);
+  _rankingsPicked = true;
   _rankingsYearSel = a.bonusBook ? 'bonus' : (y === getCurrentYear() ? 'this' : y);
   _rankingsJumpKey = key;
   goTab('rankings', document.querySelector('nav button[data-tab=rankings]'));
@@ -6524,6 +6538,7 @@ function renderRankingsSubTabs() {
 window.renderRankingsSubTabs = renderRankingsSubTabs;
 
 function goRankingsYear(year, btn) {
+  _rankingsPicked = true;
   _rankingsYearSel = year;
   _rankingsPage = 0;
   document.querySelectorAll('#rankings-subtabs .sub-tab').forEach(b => b.classList.remove('active'));
@@ -6564,6 +6579,7 @@ function rankingsGoPage(page) {
 window.rankingsGoPage = rankingsGoPage;
 
 function renderRankings() {
+  _rankingsDefaultYear();
   renderRankingsSubTabs();
   if (_rankingsYearSel === 'bonus' && !getArchives().some(a => a.bonusBook)) _rankingsYearSel = 'this';
   const isAll   = _rankingsYearSel === 'all';
@@ -6576,7 +6592,7 @@ function renderRankings() {
   if (noteEl) {
     if (_rankingsYearSel === 'this' || isAll) { noteEl.style.display = 'none'; }
     else if (isBonus) { noteEl.style.display = ''; noteEl.textContent = "🎁 Standalone bonus reads, outside the monthly vote. They don't count toward the yearly rankings."; }
-    else { noteEl.style.display = ''; noteEl.textContent = "📖 You're viewing a past year — these books have already been read and ranked."; }
+    else { noteEl.style.display = ''; noteEl.textContent = "📖 You're viewing a past year — these books have already been read and ranked." + (_yearHasReviews(getCurrentYear()) ? '' : ` ${getCurrentYear()} rankings begin with the first review.`); }
   }
 
   // Bonus Books get their own sub-tab and are kept out of the year and All Time lists.
