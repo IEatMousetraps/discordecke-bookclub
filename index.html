@@ -1714,6 +1714,12 @@ body.on-profile main{max-width:1060px;}
 .pf-clip details{margin-top:.3rem;font-size:.78rem;color:var(--penny-soft);}
 .pf-clip summary{cursor:pointer;}
 .pf-clip details div{margin:.35rem 0 0 .75rem;font-style:italic;color:var(--penny-ink);}
+.pf-clipcv{flex:none;width:56px;align-self:flex-start;}
+.pf-clipcv .hm-cover{width:56px;height:84px;padding:0;font-size:0;border-radius:5px;}
+.pf-clipcv .lbl{margin-top:.3rem;color:var(--penny-soft);}
+.pf-clipt{background:none;border:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere;}
+.pf-clipt:hover{text-decoration:underline;text-underline-offset:3px;}
+.pf-clipcv:focus-visible,.pf-clipt:focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:4px;}
 .pf-next{display:inline-block;font:700 .62rem 'DM Sans',sans-serif;letter-spacing:.06em;text-transform:uppercase;background:var(--gold);color:var(--black);border-radius:4px;padding:.1rem .4rem;margin-left:.4rem;vertical-align:2px;}
 .pf-tell{margin-top:.9rem;font-size:.88rem;color:var(--penny-sub);}
 .pf-tell button{background:none;border:none;padding:0;color:var(--gold);font:700 .88rem 'DM Sans',sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer;}
@@ -10459,26 +10465,16 @@ function pfPennyCard(me) {
   }
   const fmt = ts => ts ? new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
   const { card } = _pennyCardFromRecord(pr);
-  // Look a Penny book back up (archive month first, then any archive, then her historical pool)
-  const lookUp = (title, month) => {
-    const tKey = normTitleKey(title);
-    const archs = getArchives();
-    const inMonth = archs.find(a => a.label === month);
-    let bk = inMonth && (inMonth.books || []).find(b => normTitleKey(b.title) === tKey);
-    if (!bk) archs.some(a => (bk = (a.books || []).find(b => normTitleKey(b.title) === tKey)));
-    if (bk) return { author: bk.author || '', suggesters: normBook(bk).suggesters || [] };
-    const h = (CACHE.pennyHistorical || []).find(x => normTitleKey(x.title) === tKey);
-    return h ? { author: h.author || '', suggesters: h.suggestedBy ? [{ discord: h.suggestedBy, email: '' }] : [] } : { author: '', suggesters: [] };
-  };
   const nameOf = sg => resolveId(sg.discord || '', sg.email || '', me.idMap) || sg.discord || '';
   const items = card.map((b, i) => {
-    const info = lookUp(b.title, b.month);
+    const info = _pnListBook(b.title, b.month), bk = info.book;
+    const open = `data-about="${esc('pl:' + normTitleKey(b.title))}" onclick="openPennyListBook('${_jsAttr(b.title)}','${_jsAttr(b.month || '')}')"`;
     const names = [];
-    info.suggesters.forEach(sg => { const n = nameOf(sg); if (n && !names.includes(n)) names.push(n); });
-    const reasons = info.suggesters.filter(sg => sg && sg.reason);
-    return `<li><span class="n" aria-hidden="true">${i + 1}</span><div style="min-width:0;">
-      <div class="t">${esc(b.title)}${info.author ? ` <em>by ${esc(info.author)}</em>` : ''}${i === 0 ? '<span class="pf-next">Penny asks next</span>' : ''}</div>
-      <div class="d">${b.ts ? `On the list since ${esc(fmt(b.ts))}` : 'On the list'}${names.length ? ` · suggested by ${names.map(n => `<strong>${esc(n)}</strong>`).join(', ')}` : ''}</div>
+    info.credits.forEach(sg => { const n = nameOf(sg); if (n && !names.includes(n)) names.push(n); });
+    const reasons = info.credits.filter(sg => sg && sg.reason);
+    return `<li><span class="n" aria-hidden="true">${i + 1}</span><button type="button" class="hm-aboutbtn pf-clipcv" ${open} aria-label="About this book: ${esc(bk.title)}">${homeCoverHtml(bk)}<span class="lbl">About</span></button><div style="min-width:0;">
+      <div class="t"><button type="button" class="pf-clipt" ${open}>${esc(bk.title)}</button>${bk.author ? ` <em>by ${esc(bk.author)}</em>` : ''}${i === 0 ? '<span class="pf-next">Penny asks next</span>' : ''}</div>
+      <div class="d">${b.ts ? `On the list since ${esc(fmt(b.ts))}` : 'On the list'}${names.length ? ` · ${info.verb ? 'brought to her' : 'suggested'} by ${names.map(n => `<strong>${esc(n)}</strong>`).join(', ')}` : ''}</div>
       ${reasons.length ? `<details><summary>Why ${reasons.length > 1 ? 'they' : esc(nameOf(reasons[0]) || 'they')} recommended it</summary>${reasons.map(sg => `<div>${reasons.length > 1 ? `<span style="font-style:normal;font-weight:600;">${esc(nameOf(sg))}:</span> ` : ''}“${esc(sg.reason)}”</div>`).join('')}</details>` : ''}
     </div></li>`;
   }).join('');
@@ -22882,34 +22878,43 @@ function openAboutBook(label, bookId) {
   const a = getArchives().find(x => x.label === label);
   const b = a && homeWinners(a).find(x => String(x.id) === String(bookId));
   if (!b) return;
+  _showAboutBook(b, {
+    kicker: a.bonusBook ? 'Bonus book' : archiveMonthName(a.label) || 'About this book',
+    credits: bookCredits(b), verb: a.bonusBook ? 'Recommended' : a.memberPick ? 'Picked' : 'Suggested',
+    nReviews: homeReviewsFor(a, b, homeWinners(a).length > 1).length, reviews: () => openBookReviews(a.label, b.id), from: String(b.id)
+  });
+}
+// The pop-up itself. o: kicker, credits, verb, when (after the names), nReviews + reviews(), note (Penny's), from (the data-about of what opened it)
+function _showAboutBook(b, o) {
   const idMap = buildIdentityMap();
   const nameOf = sg => sg.outside ? sg.discord : !(sg.discord || sg.email) ? '' : String(resolveId(sg.discord || '', sg.email || '', idMap) || sg.discord || '').replace(/#\d+$/, '');
-  const sgs = bookCredits(b).filter(sg => sg && (sg.discord || sg.email || sg.reason));
+  const sgs = (o.credits || []).filter(sg => sg && (sg.discord || sg.email || sg.reason));
   const names = [...new Set(sgs.map(nameOf).filter(n => n && !n.includes('@')))];
   const reasons = sgs.filter(sg => String(sg.reason || '').trim());
-  const nReviews = homeReviewsFor(a, b, homeWinners(a).length > 1).length;
+  const nReviews = o.nReviews || 0;
   const pages = b.pageCount ? `${b.pageCount} pages${b.pagesFormat ? ` (${b.pagesFormat})` : ''}` : '';
   const quotes = reasons.map(sg => {
     const n = nameOf(sg);
     return `<div class="q">${names.length > 1 && n && !n.includes('@') ? `<small>${esc(n)}</small>` : ''}“${esc(String(sg.reason).trim())}”</div>`;
   }).join('');
   const why = names.length || quotes
-    ? `<div class="ab-why">${names.length ? `<div class="who">${a.bonusBook ? 'Recommended' : a.memberPick ? 'Picked' : 'Suggested'} by <strong>${esc(names.join(', '))}</strong></div>` : ''}${quotes}</div>` : '';
+    ? `<div class="ab-why">${names.length ? `<div class="who">${o.verb || 'Suggested'} by <strong>${esc(names.join(', '))}</strong>${o.when ? ` ${esc(o.when)}` : ''}</div>` : ''}${quotes}</div>` : '';
+  const note = o.note ? `<div class="ab-why"><div class="who">Penny's note</div><div class="q">“${esc(o.note)}”</div></div>` : '';
   const wrap = document.createElement('div');
   wrap.className = 'dbc-modal';
   wrap.innerHTML = `<div class="dbc-modal-box ab-box" role="dialog" aria-modal="true" aria-labelledby="ab-title">
     <div class="ab-top">${homeCoverHtml(b)}<div style="min-width:0;flex:1;">
-      <div class="hm-lbl" style="margin-bottom:.35rem;">${esc(a.bonusBook ? 'Bonus book' : archiveMonthName(a.label) || 'About this book')}</div>
+      <div class="hm-lbl" style="margin-bottom:.35rem;">${esc(o.kicker || 'About this book')}</div>
       <h2 id="ab-title">${esc(b.title)}</h2>${b.author ? `<p>by ${esc(b.author)}</p>` : ''}
       ${genrePillsHtml(b.genre)}${pages ? `<p>${esc(pages)}</p>` : ''}${bookFactsHtml(b)}
     </div></div>
-    ${why}
+    ${why}${note}
     <div class="dbc-modal-bts">${nReviews ? `<button type="button" class="ab-rv" data-ab-reviews>See member reviews (${nReviews})</button>` : '<span></span>'}<button type="button" class="dbc-yes" data-ab-close>Close</button></div>
   </div>`;
   const close = () => {
     document.removeEventListener('keydown', onKey); wrap.remove();
     // The page may have redrawn while this was open, so find the button again
-    const back = [...document.querySelectorAll('.bd-modal [data-about]'), ...document.querySelectorAll('.section.active [data-about]')].find(x => x.dataset.about === String(b.id));
+    const back = [...document.querySelectorAll('.bd-modal [data-about]'), ...document.querySelectorAll('.section.active [data-about]')].find(x => x.dataset.about === o.from);
     if (back) back.focus({ preventScroll: true });
   };
   const onKey = e => {
@@ -22921,13 +22926,32 @@ function openAboutBook(label, bookId) {
   };
   wrap.addEventListener('click', e => {
     if (e.target === wrap || e.target.closest('[data-ab-close]')) close();
-    else if (e.target.closest('[data-ab-reviews]')) { close(); document.querySelector('.bd-modal')?.remove(); openBookReviews(a.label, b.id); }
+    else if (e.target.closest('[data-ab-reviews]')) { close(); document.querySelector('.bd-modal')?.remove(); o.reviews(); }
   });
   document.addEventListener('keydown', onKey);
   document.body.appendChild(wrap);
   wrap.querySelector('[data-ab-close]').focus();
 }
 window.openAboutBook = openAboutBook;
+
+// A book on Penny's list, found by title: the month it was suggested for, then any month, then her 2025 books,
+// then books members brought her. The list itself only keeps the title and month.
+function _pnListBook(title, month) {
+  const k = normTitleKey(title), hit = l => (l || []).find(b => b && normTitleKey(b.title) === k);
+  const archs = getArchives();
+  let a = archs.find(x => x.label === month && hit(x.books)) || archs.find(x => hit(x.books));
+  let b = a ? hit(a.books) : null, o = {};
+  if (b) o = { credits: normBook(b).suggesters || [], when: a.bonusBook ? '' : `for ${archiveMonthName(a.label) || a.label}` };
+  else if ((b = hit(CACHE.pennyHistorical))) o = { credits: b.suggestedBy ? [{ discord: b.suggestedBy, email: '' }] : [], when: b.month ? `in ${b.month}` : '' };
+  else if ((b = hit(CACHE.pennyBrought))) o = { credits: b.suggesters || [], verb: 'Brought to Penny' };
+  else b = {};
+  return { book: Object.assign({}, b, { title: b.title || title, author: b.author || '', coverUrl: b.coverUrl || _coverMap().get(k) || '' }), credits: [], ...o };
+}
+function openPennyListBook(title, month) {
+  const x = _pnListBook(title, month);
+  _showAboutBook(x.book, { ...x, kicker: "On Penny's list", note: pennyNoteFor(title), from: 'pl:' + normTitleKey(title) });
+}
+window.openPennyListBook = openPennyListBook;
 
 function homeQuarterlyCard(id) {
   const cfg = getQuarterlyConfig();
