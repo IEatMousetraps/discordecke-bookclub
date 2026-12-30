@@ -897,6 +897,33 @@ body.on-penny main { max-width:1060px; }
 .pshelf-row .tt { font-size:1.02rem; }
 .pshelf-row .tt small { font-size:.88rem; color:var(--pn-soft,#dccda8); }
 .pshelf-empty { font-size:1rem; color:#e6cf9e; }
+.pshelf-bar { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px 20px; margin:10px 0 18px; }
+.pshelf-bar .pshelf-corridors { flex:1 1 300px; margin:0; }
+.pshelf-views { display:flex; background:var(--pn-card,#2b1e10); border-radius:10px; padding:4px; }
+.pshelf-views button { min-height:44px; padding:8px 18px; border:none; border-radius:7px; background:none; color:#ffe9b8; font:600 .95rem 'DM Sans',sans-serif; cursor:pointer; }
+.pshelf-views button:hover { background:rgba(240,180,41,.14); }
+.pshelf-views button[aria-pressed="true"] { background:var(--gold); color:#1a1208; font-weight:700; }
+.pshelf-views button:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+.pshelf-legend [hidden] { display:none; }
+.pshelf-frow { display:flex; align-items:flex-end; gap:var(--sg); padding:0 8px 14px; margin-bottom:26px; background:linear-gradient(#a06a38 0 10px,#5e3b1c 10px 14px) bottom/100% 14px no-repeat; }
+.pshelf-seg { flex:none; }
+.pshelf-seg .pshelf-sign { margin-bottom:9px; line-height:1.2; }
+.pshelf-seg .pshelf-sign small { margin-left:0; }
+.pshelf-seg .pshelf-sign.more { color:var(--pn-soft,#dccda8); }
+.pshelf-fbooks { display:flex; gap:12px; }
+.pshelf-face { position:relative; box-sizing:border-box; flex:none; width:var(--cw); height:calc(var(--cw) * 1.5); padding:12px 8px 10px; border:0 solid; border-left-width:4px; border-radius:3px 5px 5px 3px; box-shadow:0 3px 7px rgba(0,0,0,.45); display:flex; flex-direction:column; justify-content:space-between; align-items:flex-start; text-align:left; cursor:pointer; transition:transform .15s; }
+.pshelf-face.has-pic { border-left-width:0; background:var(--pn-card,#2b1e10) !important; }
+.pshelf-face.has-pic .ft, .pshelf-face.has-pic .fa { visibility:hidden; }
+.pshelf-face .ft { font:700 .85rem/1.18 'Playfair Display',serif; max-width:100%; overflow:hidden; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:5; -webkit-box-orient:vertical; }
+.pshelf-face .fa { font:600 .72rem/1.25 'DM Sans',sans-serif; max-width:100%; overflow:hidden; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+.pshelf-face img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; border-radius:inherit; opacity:0; }
+.pshelf-face.has-pic img { opacity:1; }
+.pshelf-face .fm { position:absolute; top:-9px; right:-9px; width:26px; height:26px; border-radius:50%; background:var(--gold); box-shadow:0 1px 4px rgba(0,0,0,.5); font-size:13px; line-height:26px; text-align:center; }
+.pshelf-face:hover, .pshelf-face:focus-visible { transform:translateY(-6px); outline:none; }
+.pshelf-face:focus-visible, .pshelf-face.open { box-shadow:0 0 0 3px var(--gold),0 3px 7px rgba(0,0,0,.45); }
+.pshelf-faces .pshelf-detail { margin:-8px 0 26px; }
+@media (max-width:520px) { .pshelf-views { flex:1 1 100%; } .pshelf-views button { flex:1; padding:8px 6px; } }
+@media (prefers-reduced-motion:reduce) { .pshelf-face { transition:none; } }
 /* ═══════════════ END PENNY'S ═══════════════ */
 
 /* ═══════════════ NAV v2 (core tabs + Penny's + More) ═══════════════ */
@@ -12144,12 +12171,16 @@ function _adminNoThumb(text) {
 }
 window._adminNoThumb = _adminNoThumb;
 // Finds a book's cover by title, for lists that don't keep one themselves. Make one per redraw
-function _adCovers() {
+function _coverMap() {
   const m = new Map(), add = b => { const k = b && b.coverUrl && normTitleKey(b.title); if (k && !m.has(k)) m.set(k, b.coverUrl); };
   getBooks().forEach(add);
   getArchives().forEach(a => (a.books || []).forEach(add));
   (CACHE.pennyHistorical || []).forEach(add);
   (CACHE.pennyBrought || []).forEach(add);
+  return m;
+}
+function _adCovers() {
+  const m = _coverMap();
   return b => _adminThumb({ coverUrl: b.coverUrl || m.get(normTitleKey(b.title)) || '' });
 }
 const _needCovers = a => (a.books || []).filter(b => !b.coverUrl).length;
@@ -18110,7 +18141,7 @@ const _pshelfOrd = n => { const sfx = ['th','st','nd','rd'], v = n % 100; return
 
 // Turn Penny's catalog into shelf entries
 function _pshelfBooks() {
-  const idMap = buildIdentityMap();
+  const idMap = buildIdentityMap(), covers = _coverMap();
   return _pennyBuildPool(null, { includeBrought: true }).map(b => {
     const genres = String(b.genre || '').split('/').map(g => g.trim()).filter(Boolean);
     const people = [];
@@ -18123,6 +18154,7 @@ function _pshelfBooks() {
     });
     const historical = String(b.id).startsWith('hist_');
     return Object.assign({}, b, {
+      coverUrl: b.coverUrl || covers.get(normTitleKey(b.title)) || '',
       genres, people, historical,
       kind: b.fromPennyPile ? 'brought' : 'miss',
       monthName: historical ? (b.month || '2025') : (archiveMonthName(b.month) || b.month || ''),
@@ -18132,9 +18164,51 @@ function _pshelfBooks() {
   });
 }
 
+// How the shelves are drawn: covers facing out (the default), spines, or a plain list.
+// Each member's choice is remembered on their device.
+const PSHELF_VIEWS = [['covers', 'Covers'], ['spines', 'Spines'], ['list', 'List']];
+function _pshelfViewGet() {
+  let v = '';
+  try { v = localStorage.getItem('dbc_shelf_view') || ''; } catch (e) {}
+  return PSHELF_VIEWS.some(x => x[0] === v) ? v : 'covers';
+}
+function _pshelfViewSet(v) { try { localStorage.setItem('dbc_shelf_view', v); } catch (e) {} }
+
+// One book facing out. The plain cover with its title shows until the picture loads, and stays if there isn't one
+const _pshelfSeen = new Set();
+function pshelfCoverIn(img) {
+  if (img.naturalWidth < 10) { img.remove(); return; }
+  _pshelfSeen.add(img.getAttribute('src'));
+  img.parentElement.classList.add('has-pic');
+}
+window.pshelfCoverIn = pshelfCoverIn;
+function _pshelfFace(b, open) {
+  const c = _pshelfColors(b.place.shelf === 'True Crime' ? 'Crime' : b.place.shelf), seen = _pshelfSeen.has(b.coverUrl);
+  return `<button type="button" class="pshelf-face${open ? ' open' : ''}${seen ? ' has-pic' : ''}" data-pshelf-id="${esc(b.id)}" aria-expanded="${open}" aria-label="${esc(b.title)}${b.author ? ' by ' + esc(b.author) : ''}${b.kind === 'brought' ? ', brought to Penny by a member' : ''}" title="${esc(b.title)}" style="background:${c[0]};color:${c[1]};border-color:${c[2]}"><span class="ft">${esc(b.title)}</span><span class="fa">${esc(b.author || '')}</span>${b.coverUrl ? `<img src="${esc(b.coverUrl)}" alt=""${seen ? ' decoding="sync"' : ' loading="lazy"'} onload="pshelfCoverIn(this)" onerror="this.remove()">` : ''}${b.kind === 'brought' ? '<span class="fm" aria-hidden="true">📚</span>' : ''}</button>`;
+}
+// Fills each shelf left to right to fit the width, with the genre's name where it starts
+function _pshelfCoverRows(shelves, width, detail) {
+  const W = Math.max(240, width - 16), small = W < 560, gap = 12, segGap = small ? gap : 32;
+  const cw = small ? Math.floor((W - 2 * gap) / 3) : 104, rows = [];
+  let row = null, used = 0;
+  shelves.forEach(({ name, books }) => {
+    let seg = null;
+    books.forEach((b, i) => {
+      const lead = () => seg ? gap : row.segs.length ? segGap : 0;
+      if (!row || used + lead() + cw > W) { row = { segs: [], open: null }; rows.push(row); used = 0; seg = null; }
+      used += lead() + cw;
+      if (!seg) { seg = { name, more: i > 0, total: books.length, books: [] }; row.segs.push(seg); }
+      seg.books.push(b);
+      if (detail.open === b.id) row.open = b;
+    });
+  });
+  return `<div class="pshelf-faces" style="--cw:${cw}px;--sg:${segGap}px">` + rows.map(rw => `<div class="pshelf-frow">${rw.segs.map(sg =>
+    `<div class="pshelf-seg" style="width:${sg.books.length * cw + (sg.books.length - 1) * gap}px"><span class="pshelf-sign${sg.more ? ' more' : ''}">${esc(sg.name)} <small>${sg.more ? 'continued' : sg.total}</small></span><div class="pshelf-fbooks">${sg.books.map(b => _pshelfFace(b, detail.open === b.id)).join('')}</div></div>`).join('')}</div>${rw.open ? detail.html(rw.open) : ''}`).join('') + `</div>`;
+}
+
 function _pennyBranchBrowse(area, intro) {
   const aid = area.id;
-  area._pshelf = { books: _pshelfBooks(), wing: 'Fiction', filter: 'all', query: '', list: false, open: null, whyOpen: false };
+  area._pshelf = { books: _pshelfBooks(), wing: 'Fiction', filter: 'all', query: '', view: _pshelfViewGet(), open: null, whyOpen: false };
   area._pshelf.onCard = new Set(_pennyCardGet(area).card.map(b => normTitleKey(b.title)));
   const hasBrought = area._pshelf.books.some(b => b.kind === 'brought');
   area.innerHTML = `
@@ -18156,25 +18230,27 @@ function _pennyBranchBrowse(area, intro) {
         <button type="button" class="pshelf-chip" data-pshelf-filter="all" aria-pressed="true">All</button>
         <button type="button" class="pshelf-chip" data-pshelf-filter="miss" aria-pressed="false">🗳️ Near-misses</button>
         <button type="button" class="pshelf-chip" data-pshelf-filter="brought" aria-pressed="false">📚 Brought to Penny</button>` : ''}
-        <button type="button" class="pshelf-chip" data-pshelf="view" aria-pressed="false">List view</button>
       </div>
-      <div class="pshelf-legend"><span>🗳️ Suggested for a club vote, didn't win</span>${hasBrought ? '<span>📚 A member told Penny about it</span>' : ''}</div>
+      <div class="pshelf-legend"><span data-pshelf="missnote">🗳️ Suggested for a club vote, didn't win</span>${hasBrought ? '<span>📚 A member told Penny about it</span>' : ''}</div>
       <p class="pshelf-count" data-pshelf="count"></p>
+      <div class="pshelf-bar">
       <div class="pshelf-corridors" role="tablist" aria-label="Corridors">
         <button type="button" class="pshelf-corridor" role="tab" data-pshelf-wing="Fiction" aria-selected="true"><span class="nm">← Fiction</span><span class="ct" data-pshelf-ct="Fiction"></span></button>
         <button type="button" class="pshelf-corridor" role="tab" data-pshelf-wing="Nonfiction" aria-selected="false"><span class="nm">Nonfiction →</span><span class="ct" data-pshelf-ct="Nonfiction"></span></button>
+      </div>
+      <div class="pshelf-views" role="group" aria-label="How the books are shown">${PSHELF_VIEWS.map(([v, t]) => `<button type="button" data-pshelf-view="${v}" aria-pressed="false">${t}</button>`).join('')}</div>
       </div>
       <div data-pshelf="stacks"></div>
     </div>
   `;
   const root = document.getElementById(`${aid}-pshelf`);
   root.querySelector('[data-pshelf="q"]').addEventListener('input', e => { area._pshelf.query = e.target.value; area._pshelf.open = null; _pshelfRender(area); });
-  root.querySelector('[data-pshelf="view"]').addEventListener('click', e => {
-    const st = area._pshelf; st.list = !st.list;
-    e.currentTarget.setAttribute('aria-pressed', String(st.list));
-    e.currentTarget.textContent = st.list ? 'Shelf view' : 'List view';
+  root.querySelectorAll('[data-pshelf-view]').forEach(btn => btn.addEventListener('click', () => {
+    if (area._pshelf.view === btn.dataset.pshelfView) return;
+    area._pshelf.view = btn.dataset.pshelfView;
+    _pshelfViewSet(area._pshelf.view);
     _pshelfRender(area);
-  });
+  }));
   root.querySelectorAll('[data-pshelf-filter]').forEach(ch => ch.addEventListener('click', () => {
     area._pshelf.filter = ch.dataset.pshelfFilter; area._pshelf.open = null;
     root.querySelectorAll('[data-pshelf-filter]').forEach(c => c.setAttribute('aria-pressed', String(c === ch)));
@@ -18198,12 +18274,23 @@ function _pennyBranchBrowse(area, intro) {
     st.open = st.open === sp.dataset.pshelfId ? null : sp.dataset.pshelfId;
     st.whyOpen = false;
     _pshelfRender(area);
+    const again = root.querySelector(`[data-pshelf-id="${CSS.escape(sp.dataset.pshelfId)}"]`);
+    if (again) again.focus({ preventScroll: true });
     if (st.open) {
       const d = root.querySelector('.pshelf-detail');
       if (d && d.scrollIntoView) d.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
   });
   _pshelfRender(area);
+  // Covers are laid out to fit the width, so lay them out again when it changes (turning a phone, resizing)
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(() => {
+      if (!root.isConnected) { ro.disconnect(); return; }
+      const st = area._pshelf, w = root.clientWidth;
+      if (st && st.view === 'covers' && w && w !== st.width) requestAnimationFrame(() => { if (root.isConnected) _pshelfRender(area); });
+    });
+    ro.observe(root);
+  }
 }
 
 function _pshelfOrigin(b) {
@@ -18250,7 +18337,10 @@ function _pshelfRender(area) {
   const shown = st.books.filter(b =>
     (st.filter === 'all' || b.kind === st.filter) &&
     (!q || [b.title, b.author, ...b.people.map(x => x.name)].some(x => String(x || '').toLowerCase().includes(q))));
-  root.classList.toggle('list-mode', st.list);
+  const list = st.view === 'list';
+  root.classList.toggle('list-mode', list);
+  root.querySelectorAll('[data-pshelf-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pshelfView === st.view)));
+  root.querySelector('[data-pshelf="missnote"]').hidden = st.view === 'covers';
   const perWing = { Fiction: 0, Nonfiction: 0 };
   shown.forEach(b => { perWing[b.place.wing]++; });
   if (!perWing[st.wing] && q) {
@@ -18274,14 +18364,21 @@ function _pshelfRender(area) {
   [st.wing].forEach(wing => {
     const inWing = shown.filter(b => b.place.wing === wing);
     if (!inWing.length) { out.push(`<p class="pshelf-empty">Nothing down this corridor matches that.</p>`); return; }
-    out.push(`<div class="pshelf-ranges">`);
     const shelves = [...new Set(inWing.map(b => b.place.shelf))]
       .sort((a, b) => (a === 'Curiosities') - (b === 'Curiosities') || a.localeCompare(b));
+    const booksOn = sh => inWing.filter(b => b.place.shelf === sh).sort((a, b) => _pshelfSortKey(a).localeCompare(_pshelfSortKey(b)));
+    if (st.view === 'covers') {
+      st.width = root.clientWidth;
+      out.push(_pshelfCoverRows(shelves.map(name => ({ name, books: booksOn(name) })), st.width || 860,
+        { open: st.open, html: b => _pshelfDetail(b, st.whyOpen, st.onCard && st.onCard.has(normTitleKey(b.title))) }));
+      return;
+    }
+    out.push(`<div class="pshelf-ranges">`);
     shelves.forEach(sh => {
-      const books = inWing.filter(b => b.place.shelf === sh).sort((a, b) => _pshelfSortKey(a).localeCompare(_pshelfSortKey(b)));
+      const books = booksOn(sh);
       const c = _pshelfColors(sh === 'True Crime' ? 'Crime' : sh);
       let html = `<div class="pshelf-range"><span class="pshelf-sign">${esc(sh)}<small>${books.length}</small></span>`;
-      if (st.list) {
+      if (list) {
         html += books.map(b => `<button type="button" class="pshelf-row" data-pshelf-id="${esc(b.id)}"><span class="code">${_pshelfCode(b)}</span><span class="tt">${esc(b.title)}<small>${esc(b.author)}</small></span><span aria-hidden="true">${b.kind === 'brought' ? '📚' : '🗳️'}</span></button>` + (st.open === b.id ? _pshelfDetail(b, st.whyOpen, st.onCard && st.onCard.has(normTitleKey(b.title))) : '')).join('');
         out.push(html + `</div>`);
       } else {
