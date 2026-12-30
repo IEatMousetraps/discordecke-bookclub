@@ -251,6 +251,12 @@ main:has(#tab-admin.active){max-width:940px;}
 .ad-line>.t{flex:1 1 200px;min-width:0;overflow-wrap:anywhere;}
 .ad-line small{display:block;font-size:.85rem;color:var(--muted);}
 .ad-tag{flex:none;max-width:45%;font-size:.8rem;font-weight:600;padding:.15rem .6rem;border-radius:12px;background:var(--surface-3);color:var(--text);border:1px solid var(--line);}
+.pact{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.45rem 1.2rem;font-size:.9rem;color:var(--muted);}
+.pact li{display:flex;gap:.5rem;}
+.pact li.y{color:var(--text);}
+.pact li.y>span:first-child{color:var(--c-2d7a3a-t);font-weight:700;}
+.pact .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+.pact small{color:var(--muted);}
 .ad-tag.warn{background:var(--tint-gold);border-color:var(--gold);}
 .ad-warn{padding:.7rem .9rem;border-radius:8px;background:var(--tint-gold);color:var(--text);font-size:.9rem;line-height:1.5;}
 .ad-warn .ad-dup{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin-top:.4rem;}
@@ -2825,7 +2831,14 @@ button.bd-row:hover b{text-decoration:underline;}
 </div>
 
 <div class="ad-page" id="ad-penny-visits" hidden>
-<div class="card ad-card"><h3>Member visits</h3><p class="ad-sub">See someone's history with Penny, or reset it if they're stuck.</p>
+<div class="card ad-card has-list"><h3>Getting to The Stacks</h3><p class="ad-sub">Members can go straight to The Stacks once they've chatted with Penny and browsed The Stacks at least once each. Tap a name to see everything they've done with her.</p>
+<div class="ad-find"><input type="search" id="pact-search" aria-label="Search members" placeholder="Search members" oninput="renderPennyActivityAdmin()"><select id="pact-scope" aria-label="Which members" onchange="renderPennyActivityAdmin()"><option value="recent">Active lately</option><option value="all">Everyone</option></select></div>
+<div id="pact-list" class="ad-list"></div>
+</div>
+<div class="card ad-card has-list"><h3>What members do with Penny</h3><p class="ad-sub" id="pact-use-sub"></p>
+<div id="pact-use" class="ad-list"></div>
+</div>
+<div class="card ad-card" id="penny-history-card"><h3>Full history</h3><p class="ad-sub">See someone's history with Penny, or reset it if they're stuck.</p>
 <div class="ad-find" style="padding:0 0 .75rem;">
 <select id="penny-member-select" aria-label="Member" onchange="adminLoadMemberPennyData()">
             <option value="">Choose a member…</option>
@@ -3193,6 +3206,7 @@ function startListeners() {
     // Brought to Penny review tray (count always; the tray only while it's open)
     if (typeof renderPennyBroughtAdmin === 'function') {
       if (_adPage === 'penny-review') renderPennyBroughtAdmin(); else _pbrUpdateCount();
+      if (_adPage === 'penny-visits' && adIsAdmin()) renderPennyActivityAdmin();
     }
     // Refresh badge dots now that penny data has updated
     if (typeof updateBadgeNavDot === 'function') updateBadgeNavDot();
@@ -7024,7 +7038,7 @@ const AD_RENDER = {
   'penny-review': () => renderPennyBroughtAdmin(true),
   'penny-shelves': () => { _pcatAll = false; renderPennyCatalogAdmin(); },
   'penny-artifacts': () => renderArtifactsAdmin(),
-  'penny-visits': () => adminPopulatePennyMemberDropdown(),
+  'penny-visits': () => { adminPopulatePennyMemberDropdown(); renderPennyActivityAdmin(); },
 };
 function adminGo(page) {
   const [tab, want] = page.split('-');
@@ -8596,7 +8610,7 @@ function _adArcReopen(idx, msg) {
   const d = document.querySelector(`details[data-k="arc:${idx}"]`); if (!d) return;
   d.open = true; adArcToggle(d, idx);
   const c = d.querySelector('#rename-check-area');
-  if (msg && c) c.innerHTML = `<p style="color:var(--ok);font-size:.88rem;margin-top:.5rem;" role="status">${msg}</p>`;
+  if (msg && c) c.innerHTML = `<p style="color:var(--c-2d7a3a-t);font-size:.88rem;margin-top:.5rem;" role="status">${msg}</p>`;
 }
 
 function checkRenameArchive(idx) {
@@ -14348,6 +14362,7 @@ function acWatchLogins() {
     document.querySelectorAll('.ac-count').forEach(c => { c.textContent = n; c.style.display = n ? '' : 'none'; });
     const sub = document.getElementById('ad-members-signins');
     if (sub && !sub.hidden) renderSigninsAdmin();
+    if (_adPage === 'penny-visits') renderPennyActivityAdmin();
     renderAdminAccess();
   }, err => { console.warn('Sign-ins not loaded:', err); _acWatching = false; });
 }
@@ -19531,6 +19546,111 @@ function adminPopulatePennyMemberDropdown() {
     sorted.map(m => `<option value="${esc(m.key)}" data-name="${esc(m.name)}">${esc(m.name||m.discord||m.email||m.key)}</option>`).join('');
 }
 window.adminPopulatePennyMemberDropdown = adminPopulatePennyMemberDropdown;
+
+// ── Who has done what with Penny, and who can go straight to The Stacks ──
+const _pactPlants = r => PENNY_PLANT_KEYS.filter(k => r['plant_' + k]).length;
+const PENNY_PLANT_KEYS = ['dorothea', 'miranda', 'jane', 'horatio', 'scheherazade', 'circe', 'may'];
+// [label, has this member done it, when they first did]
+const _pactPlantName = k => k[0].toUpperCase() + k.slice(1);
+const PENNY_ACTIVITIES = [
+  ['Chatted with Penny', r => r.usedChat, 'usedChat_ts'],
+  ['Browsed The Stacks', r => r.usedBrowse, 'usedBrowse_ts'],
+  ['Let Penny pick a book', r => r.usedTrust, 'usedTrust_ts'],
+  ['Used the card catalog', r => r.usedCatalog, 'usedCatalog_ts'],
+  ['Took the quiz', r => r.usedQuiz, 'usedQuiz_ts'],
+  ['Took a book from her', r => r.acceptedRec || _pennyCardFromRecord(r).card.length || _pennyCardFromRecord(r).history.length, 'acceptedRec_ts'],
+  ['Told her about a book', r => r.broughtBook, 'broughtBook_ts'],
+  ['Heard about all seven plants', r => _pactPlants(r) === PENNY_PLANT_KEYS.length, ''],
+  ['Played a record', r => r.playedRecord, 'playedRecord_ts']
+];
+function _pennyActivityRows() {
+  const idMap = buildIdentityMap(), rows = new Map();
+  const get = (name, key) => { if (!rows.has(name)) rows.set(name, { name, key: key || '', recs: [], last: 0 }); const m = rows.get(name); if (!m.key) m.key = key || ''; return m; };
+  const saw = (discord, email, ts) => { const m = (discord || email) && rows.get(resolveId(discord || '', email || '', idMap)); if (m && ts > m.last) m.last = ts; };
+  buildAllMembersMap().forEach(m => get(m.name, m.key));
+  const logins = Object.values(_acLogins).filter(l => l && l.status === 'approved');
+  logins.forEach(l => get(resolveId(l.discord || '', l.recEmail || l.email || '', idMap), normEmail(l.recEmail || l.email)));
+  Object.entries(CACHE.pennyMembers || {}).forEach(([k, r]) => {
+    if (!r || typeof r !== 'object') return;
+    const l = logins.find(x => normEmail(x.recEmail || x.email) === k), name = resolveId((l && l.discord) || k, k, idMap) || k;
+    if (!rows.has(name) && !r.visitCount && !r.usedChat && !r.usedBrowse) return;
+    const m = get(name, k);
+    m.recs.push(r);
+    if ((r.lastVisit || 0) > m.last) m.last = r.lastVisit;
+  });
+  // The last time each member did anything in the club
+  logins.forEach(l => saw(l.discord, l.recEmail || l.email, l.lastSeen || 0));
+  getArchives().forEach(a => {
+    Object.values(a.votes || {}).forEach(v => saw(v.discord, v.email, v.ts || a.archivedAt || 0));
+    (a.books || []).map(normBook).forEach(b => b.suggesters.forEach(x => saw(x.discord, x.email, a.archivedAt || 0)));
+  });
+  Object.values(getVotes()).forEach(v => saw(v.discord, v.email, v.ts || Date.now()));
+  Object.values(getReviews()).forEach(list => (list || []).forEach(x => saw(x.discord, x.email, x.ts || 0)));
+  Object.entries(getReadingProgress()).forEach(([k, pr]) => saw(k, k, Math.max(0, ...Object.values(pr || {}).filter(v => typeof v === 'number' && v > 1e12 && v <= Date.now()))));
+  return [...rows.values()].map(m => {
+    const r = {};
+    // Same member under two sign-ins: they've done it if either has; dates are the first time
+    m.recs.forEach(x => Object.entries(x).forEach(([k, v]) => {
+      if (!r[k]) r[k] = v;
+      else if (k === 'visitCount') r[k] += v || 0;
+      else if (k === 'lastVisit') r[k] = Math.max(r[k], v || 0);
+      else if (/_ts$/.test(k) && v) r[k] = Math.min(r[k], v);
+    }));
+    // The shortcut looks at one sign-in at a time, so both have to be on the same one
+    const open = m.recs.some(x => x.usedChat && x.usedBrowse), visited = m.recs.some(x => x.visitCount || x.usedChat || x.usedBrowse);
+    const step = open ? 'open' : r.usedChat || r.usedBrowse ? 'one' : visited ? 'both' : 'never';
+    return { ...m, r, step, split: !open && !!r.usedChat && !!r.usedBrowse };
+  }).sort((a, b) => (b.r.lastVisit || b.last) - (a.r.lastVisit || a.last) || a.name.localeCompare(b.name));
+}
+function renderPennyActivityAdmin() {
+  const listEl = document.getElementById('pact-list'), useEl = document.getElementById('pact-use');
+  if (!listEl || !useEl) return;
+  const day = ts => ts ? new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(new Date(ts).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }) : '';
+  const q = document.getElementById('pact-search').value.trim().toLowerCase(), recent = document.getElementById('pact-scope').value === 'recent';
+  const all = _pennyActivityRows(), scope = all.filter(m => !recent || Date.now() - m.last < 90 * 864e5), shown = scope.filter(m => !q || m.name.toLowerCase().includes(q));
+  const plantsLine = r => {
+    const has = PENNY_PLANT_KEYS.filter(k => r['plant_' + k]).map(_pactPlantName), not = PENNY_PLANT_KEYS.filter(k => !r['plant_' + k]).map(_pactPlantName);
+    return !has.length ? 'Hasn\'t heard about any yet.' : `Heard about ${has.join(', ')}.${not.length ? ` Still to meet: ${not.join(', ')}.` : ''}`;
+  };
+  const row = m => {
+    const r = m.r, tag = m.step !== 'one' ? '' : m.split ? 'Two sign-ins' : r.usedChat ? 'Needs to browse' : 'Needs a chat';
+    const { card, history } = _pennyCardFromRecord(r), back = history.filter(h => h.returned).length;
+    const list = PENNY_ACTIVITIES.map(([label, did, ts]) => { const y = !!did(r); return `<li class="${y ? 'y' : ''}"><span aria-hidden="true">${y ? '✓' : '○'}</span><span>${label}<span class="sr-only">${y ? ', done' : ', not yet'}</span>${y && ts && r[ts] ? ` <small>${esc(day(r[ts]))}</small>` : ''}</span></li>`; }).join('');
+    return adRow({ k: 'pa:' + m.name, title: esc(m.name), tag, warn: !!tag,
+      meta: esc(m.step === 'never' ? (m.last ? `Last active in the club ${day(m.last)}` : 'No activity dates saved') : [_bkN(r.visitCount || 0, 'visit'), r.lastVisit ? `last one ${day(r.lastVisit)}` : '', `${_pactPlants(r)} of ${PENNY_PLANT_KEYS.length} plants`].filter(Boolean).join(' · ')),
+      body: `${m.split ? '<p class="ad-hint" style="margin-top:0;">They\'ve chatted and browsed, but under two different sign-ins, so the shortcut hasn\'t opened. Doing both once under the same sign-in will open it.</p>' : ''}
+        <ul class="pact">${list}</ul>
+        ${m.recs.length ? `<p class="ad-hint"><strong>Plants: ${_pactPlants(r)} of ${PENNY_PLANT_KEYS.length}.</strong> ${plantsLine(r)}</p>` : ''}
+        ${card.length || back ? `<p class="ad-hint">${[card.length ? `On her list now: ${card.map(b => `<em>${esc(b.title)}</em>`).join(', ')}` : '', back ? `${_bkN(back, 'book')} finished or crossed off` : ''].filter(Boolean).join('. ')}.</p>` : ''}
+        ${m.recs.length ? `<div class="ad-btns"><button class="btn btn-secondary btn-sm" onclick="pactHistory('${_jsAttr(m.key)}','${_jsAttr(m.name)}')">See full history</button></div>` : ''}` });
+  };
+  const groups = [['one', 'One step away'], ['both', 'Visited, but still needs to chat and browse'], ['never', 'Hasn\'t visited Penny'], ['open', 'Can go straight in']];
+  adSetHtml(listEl, groups.map(([st, label]) => { const g = shown.filter(m => m.step === st); return g.length ? `<div class="ad-year">${label} · ${g.length}</div>${g.map(row).join('')}` : ''; }).join('')
+    || `<p class="ad-hint">${q ? 'Nobody matches that search.' : recent ? 'Nobody has been active in the last 3 months. Choose Everyone to see all members.' : 'No members yet.'}</p>`);
+  document.getElementById('pact-use-sub').textContent = `Out of ${_bkN(scope.length, 'member')}${recent ? ' active in the last 3 months' : ''}. Tap one to see who has and who hasn't.`;
+  const names = l => l.length ? esc(l.map(m => m.name).sort((a, b) => a.localeCompare(b)).join(', ')) : 'Nobody';
+  adSetHtml(useEl, [['Visited her office', r => r.visitCount || r.usedChat || r.usedBrowse], ...PENNY_ACTIVITIES].map(([label, did]) => {
+    const yes = scope.filter(m => did(m.r)), no = scope.filter(m => !did(m.r));
+    if (label.includes('seven plants')) {
+      const some = scope.filter(m => _pactPlants(m.r)).sort((a, b) => _pactPlants(b.r) - _pactPlants(a.r) || a.name.localeCompare(b.name));
+      return adRow({ k: 'pu:' + label, title: label, meta: `${_bkN(some.length, 'member')} ${some.length === 1 ? 'has' : 'have'} heard about at least one`, tag: `${yes.length} of ${scope.length}`,
+        body: `<p class="ad-hint" style="margin-top:0;"><strong>Plants each member has heard about (out of ${PENNY_PLANT_KEYS.length}):</strong> ${some.length ? some.map(m => `${esc(m.name)} ${_pactPlants(m.r)}`).join(', ') : 'Nobody yet'}</p>
+          <p class="ad-hint"><strong>None yet:</strong> ${names(scope.filter(m => !_pactPlants(m.r)))}</p>
+          <p class="ad-hint"><strong>Members who know each plant:</strong> ${PENNY_PLANT_KEYS.map(k => `${_pactPlantName(k)} ${scope.filter(m => m.r['plant_' + k]).length}`).join(', ')}</p>` });
+    }
+    return adRow({ k: 'pu:' + label, title: label, tag: `${yes.length} of ${scope.length}`, body: `<p class="ad-hint" style="margin-top:0;"><strong>Have:</strong> ${names(yes)}</p><p class="ad-hint"><strong>Haven't yet:</strong> ${names(no)}</p>` });
+  }).join(''));
+}
+window.renderPennyActivityAdmin = renderPennyActivityAdmin;
+// Opens a member's full history in the card below
+function pactHistory(key, name) {
+  const sel = document.getElementById('penny-member-select');
+  if (![...sel.options].some(o => o.value === key)) { const o = new Option(name, key); o.dataset.name = name; sel.add(o); }
+  sel.value = key;
+  adminLoadMemberPennyData();
+  document.getElementById('penny-history-card').scrollIntoView({ block: 'start' });
+}
+window.pactHistory = pactHistory;
 
 async function adminLoadMemberPennyData() {
   const sel = document.getElementById('penny-member-select');
