@@ -11533,19 +11533,22 @@ let _badgeEarnerCounts = null;
 
 // badgeId → [{ name, have, need, note, earned }] for every member (badges with a progress count only)
 let _badgeProgressRows = {};
+// badgeId → names of the members who have earned it, A to Z (built with the counts)
+let _badgeEarnerNames = {};
 
 function _buildBadgeEarnerCounts() {
   const members  = buildAllMembersMap();
   const allBadges = getAllBadges({ includeHidden:true, includeDisabled:true });
   const counts = {};
   const rows = {};
-  allBadges.forEach(b => { counts[b.id] = 0; });
+  const names = {};
+  allBadges.forEach(b => { counts[b.id] = 0; names[b.id] = []; });
   const idMap = buildIdentityMap();
   members.forEach(m => {
     const p = computeMemberProfile(m.discord, m.email, { idMap });
     allBadges.forEach(b => {
       const earned = hasBadge(b.id, p, m.key);
-      if (earned) counts[b.id] = (counts[b.id]||0) + 1;
+      if (earned) { counts[b.id] = (counts[b.id]||0) + 1; names[b.id].push(m.name || m.discord || m.key); }
       if (!BADGE_PROGRESS[b.id]) return;
       const pr = earned ? null : badgeProgress(b.id, p);
       (rows[b.id] = rows[b.id] || []).push({ name: m.name || m.discord || m.key, earned, have: pr ? pr[0] : null, need: pr ? pr[1] : null, note: pr ? pr[2] : '' });
@@ -11555,7 +11558,15 @@ function _buildBadgeEarnerCounts() {
   Object.values(rows).forEach(list => list.sort((a, b) =>
     (a.earned - b.earned) || ((b.have != null ? b.have / b.need : -1) - (a.have != null ? a.have / a.need : -1)) || a.name.localeCompare(b.name)));
   _badgeProgressRows = rows;
+  Object.values(names).forEach(list => list.sort((a, b) => a.localeCompare(b)));
+  _badgeEarnerNames = names;
   return counts;
+}
+
+// "Earned by: …" at the top of a badge's open row
+function _adminBadgeEarnersHtml(b) {
+  const list = _badgeEarnerNames[b.id] || [];
+  return `<p class="ad-hint" style="margin-top:0;">${list.length ? `<strong>Earned by:</strong> ${list.map(esc).join(', ')}` : 'Nobody has earned this yet.'}</p>`;
 }
 
 function _adminBadgeProgressHtml(b) {
@@ -11608,7 +11619,7 @@ function renderAdminBadgeControls() {
   const known = new Set([...groupDefs.map(g => g[0]), 'monthly-book']);   // book badges have their own page
   const row = b => adRow({ k: 'bg:' + b.id, lead: _adBadgeIcon(b), title: esc(b.name) + (b.tier ? ` (${b.tier})` : ''), tag: _adBadgeState(b, cfg),
     meta: [esc(typeof b.desc === 'function' ? b.desc(null) : b.desc), `${counts[b.id] || 0} earned`, b.adminOnly ? 'you give this one out' : ''].filter(Boolean).join(' · '),
-    body: `${_adminBadgeProgressHtml(b)}<div class="ad-btns" style="margin-top:.3rem;">${_adBadgeButtons(b, cfg)}${b.custom ? `<button class="btn btn-danger btn-sm" onclick="adminDeleteCustomBadge('${b.id}')">Delete</button>` : ''}</div>` });
+    body: `${_adminBadgeEarnersHtml(b)}${_adminBadgeProgressHtml(b)}<div class="ad-btns" style="margin-top:.3rem;">${_adBadgeButtons(b, cfg)}${b.custom ? `<button class="btn btn-danger btn-sm" onclick="adminDeleteCustomBadge('${b.id}')">Delete</button>` : ''}</div>` });
   const groups = groupDefs.map(([id, name]) => [id, name, allBadges.filter(b => catOf(b) === id)]).concat([['other', 'Other', allBadges.filter(b => !known.has(catOf(b)))]]).filter(g => g[2].length);
   adSetHtml(area, groups.map(([id, name, list]) => adFold('bgrp:' + id, name, `${_bkN(list.length, 'badge')} · earned ${list.reduce((n, b) => n + (counts[b.id] || 0), 0)} times`, `<div class="ad-list flush">${list.map(row).join('')}</div>`)).join(''));
 }
@@ -11894,7 +11905,7 @@ function renderAdminMbbList() {
   const full = new Map(getAllBadges({ includeHidden: true, includeDisabled: true }).map(b => [b.id, b]));
   adSetHtml(area, sortedYears.map(year => `<div class="ad-year">${esc(year)}</div>` + sortMbbByMonth(byYear[year]).map(b => adRow({
     k: 'mbb:' + b.id, lead: _adBadgeIcon(b), title: esc(b.name), meta: [esc(b.monthLabel || ''), `${_badgeEarnerCounts[b.id] || 0} earned`].filter(Boolean).join(' · '), tag: _adBadgeState(b, cfg),
-    body: `<p class="ad-hint" style="margin-top:0;">${esc(b.desc || '')}</p>${full.has(b.id) ? _adminBadgeProgressHtml(full.get(b.id)) : ''}
+    body: `<p class="ad-hint" style="margin-top:0;">${esc(b.desc || '')}</p>${full.has(b.id) ? _adminBadgeEarnersHtml(b) + _adminBadgeProgressHtml(full.get(b.id)) : ''}
       <div class="ad-btns" style="margin-top:.3rem;"><button class="btn btn-primary btn-sm" onclick="adminOpenMbbEditor('${esc(b.id)}','list')">Edit</button>${_adBadgeButtons(b, cfg)}<button class="btn btn-danger btn-sm" onclick="adminDeleteMbbBadge('${esc(b.id)}')">Delete</button></div>
       <div id="mbb-edit-slot-list-${esc(b.id)}"></div>` })).join('')).join('').replace('class="ad-year"', 'class="ad-year" style="border:0;"'));
 }
