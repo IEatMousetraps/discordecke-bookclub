@@ -883,8 +883,8 @@ body.on-penny main { max-width:1060px; }
 .pshelf-detail { background:#f5ecd8; border:none; border-radius:12px; box-shadow:none; padding:20px 22px; }
 .pshelf-detail { display:flex; gap:20px; align-items:flex-start; }
 .pshelf-dbody { flex:1; min-width:0; }
-.pshelf-cover { width:104px; height:156px; flex:none; object-fit:cover; border-radius:5px; box-shadow:0 2px 8px rgba(0,0,0,.25); }
-@media (max-width:520px) { .pshelf-detail { gap:14px; } .pshelf-cover { width:76px; height:114px; } }
+.pshelf-cover { width:160px; height:240px; flex:none; object-fit:cover; border-radius:5px; box-shadow:0 2px 8px rgba(0,0,0,.25); }
+@media (max-width:520px) { .pshelf-detail { gap:14px; } .pshelf-cover { width:112px; height:168px; } }
 .pshelf-detail h3 { font-size:1.3rem; font-weight:700; line-height:1.25; }
 .pshelf-detail .by { color:#6b5a3a; font-size:.95rem; }
 .pshelf-pill { font-size:.82rem; padding:2px 10px; }
@@ -2831,7 +2831,7 @@ button.bd-row:hover b{text-decoration:underline;}
 </div>
 
 <div class="ad-page" id="ad-penny-visits" hidden>
-<div class="card ad-card has-list"><h3>Getting to The Stacks</h3><p class="ad-sub">Members can go straight to The Stacks once they've chatted with Penny and browsed The Stacks at least once each. Tap a name to see everything they've done with her.</p>
+<div class="card ad-card has-list"><h3>Getting to The Stacks</h3><p class="ad-sub">Members can go straight to The Stacks once they've chatted with Penny or browsed The Stacks at least once. Tap a name to see everything they've done with her.</p>
 <div class="ad-find"><input type="search" id="pact-search" aria-label="Search members" placeholder="Search members" oninput="renderPennyActivityAdmin()"><select id="pact-scope" aria-label="Which members" onchange="renderPennyActivityAdmin()"><option value="recent">Active lately</option><option value="all">Everyone</option></select></div>
 <div id="pact-list" class="ad-list"></div>
 </div>
@@ -14914,7 +14914,7 @@ async function renderPennyTabInto(area) {
   let knowsPlants = false;
   let knowsWays = false;
   let heardIntro = false;
-  let knowsShelves = false;
+  let knowsShelves = false, beenToShelves = false;
   const plantsHeard = {};
   let newCount = 1;
   if (_profileIdentity && _profileIdentity.key) {
@@ -14948,9 +14948,10 @@ async function renderPennyTabInto(area) {
       lastRecNotYet = prev.lastRecNotYet || false;
       ({ card, history: cardHistory } = _pennyCardFromRecord(prev));
       knowsPlants = !!done.knowsPlants;
-      knowsWays = !!(done.usedTrust || done.usedCatalog || done.usedQuiz || done.usedBrowse);
-      // One chat and one trip to the shelves: from then on they can help themselves at the door
-      knowsShelves = !!(done.usedChat && done.usedBrowse);
+      knowsWays = !!(done.usedTrust || done.usedCatalog || done.usedQuiz || (done.usedBrowse && !done.browsedByShortcut)); // the shortcut skips her explanation
+      // One chat or one trip to the shelves: from then on they can help themselves at the door
+      knowsShelves = !!(done.usedChat || done.usedBrowse);
+      beenToShelves = !!done.usedBrowse;
       // Anyone who has used a way or told her about a book has heard who she is
       heardIntro = !!(done.heardIntro || knowsWays || done.usedTell);
       Object.keys(done).forEach(k => { if (k.startsWith('plant_') && done[k]) plantsHeard[k.slice(6)] = true; });
@@ -14958,7 +14959,7 @@ async function renderPennyTabInto(area) {
   }
 
   // Store state on the area element so stage functions can read it
-  area._pennyState = { isFirstVisit, memberName, lastRec, lastRecAsked, lastRecNotYet, card, cardHistory, knowsPlants, plantsHeard, knowsWays, heardIntro, knowsShelves, visitCount: newCount };
+  area._pennyState = { isFirstVisit, memberName, lastRec, lastRecAsked, lastRecNotYet, card, cardHistory, knowsPlants, plantsHeard, knowsWays, heardIntro, knowsShelves, beenToShelves, visitCount: newCount };
 
   // Always start at the door — first visit or return
   _pennyShowDoor(area);
@@ -15059,10 +15060,13 @@ function pennyShelfShortcut(areaId, el) {
   const sc = area._pennyScenario || {};
   area._pennySlipped = sc.slipPast ? 'quiet' : 'wave';
   if (!sc.slipPast) _pennyMetKey = _pennyMetId();
+  const st = area._pennyState || (area._pennyState = {}), firstTrip = !st.beenToShelves, key = _pennyActiveKey(area);
+  if (firstTrip && key) { _pennyMark(key, 'usedBrowse'); fbSet(PENNY_REF, { [key]: { browsedByShortcut: true } }).catch(() => {}); }
+  st.beenToShelves = true;
   setTimeout(() => _pennyBranchBrowse(area, sc.slipPast
     ? `<span class="penny-action">${sc.slipPast}</span>`
     : `<span class="penny-action">Penny smiles and waves you through with the teapot.</span>
-        <p class="penny-speech">Go right ahead. You know the way.</p>`), 300);
+        <p class="penny-speech">${firstTrip ? "Go right ahead. It's just through the door behind my desk." : 'Go right ahead. You know the way.'}</p>`), 300);
 }
 window.pennyShelfShortcut = pennyShelfShortcut;
 // If she never saw you go in, she's surprised when you come out with a book (said once)
@@ -15125,7 +15129,7 @@ function _pennyShowReturnGreeting(area, memberName) {
         <p class="penny-door-prompt" style="margin-bottom:.25rem;"><em>What do you say?</em></p>
         <button class="penny-action-btn" onclick="pennyFollowUp('finished','${aid}',this)">"Yes, I finished it!"</button>
         <button class="penny-action-btn" onclick="pennyFollowUp('notyet','${aid}',this)">"Not yet..."</button>
-        ${card.length > 1 ? `<button class="penny-action-btn" onclick="pennyCardOther('${aid}',this)">"Actually, I finished a different one…"</button>` : ''}
+        ${card.length > 1 ? `<button class="penny-action-btn" onclick="pennyCardOther('${aid}',this)">"Actually, I finished a different one on your list…"</button>` : ''}
         <button class="penny-action-btn" onclick="pennySomethingElse('${aid}',this)">"Something else first."</button>
         ${_pennyMusicAsideBtn(aid, 'welcomeback')}
       </div>
@@ -15201,6 +15205,7 @@ function _pennyFollowUpFinished(area) {
       <button class="penny-action-btn" onclick="pennyFollowUpReaction('loved','${aid}',this)">"I loved it."</button>
       <button class="penny-action-btn" onclick="pennyFollowUpReaction('good','${aid}',this)">"It was pretty good."</button>
       <button class="penny-action-btn" onclick="pennyFollowUpReaction('notforme','${aid}',this)">"It wasn't really for me."</button>
+      <button class="penny-action-btn" onclick="pennyWrongBook('${aid}',this)">"Wait, I was thinking of a different book."</button>
     </div>
   `;
 }
@@ -15386,10 +15391,35 @@ function pennyCardOther(areaId, el) {
         <p class="penny-door-prompt" style="margin-bottom:.25rem;"><em>You tell her…</em></p>
         ${others.map((b, i) => `<button class="penny-action-btn" onclick="pennyCardFinishedPick(${i + 1},'${aid}',this)"><em>${esc(b.title)}</em><span class="penny-btn-sub">added ${esc(_pennyCardDate(b.ts).toLowerCase().replace(/^./, c => c.toUpperCase()))}</span></button>`).join('')}
         ${first ? `<button class="penny-action-btn" onclick="pennyCardBackToFirst('${aid}',this)">"Never mind — I'll tell you about <em>${esc(first.title)}</em>."</button>` : ''}
+        <button class="penny-action-btn" onclick="pennyCardOwnBook('${aid}',this)">"Oh, it wasn't one of yours. I read it on my own."</button>
+        <button class="penny-action-btn" onclick="pennySomethingElse('${aid}',this)">"Something else first."</button>
       </div>`;
   }, 300);
 }
 window.pennyCardOther = pennyCardOther;
+
+// They meant a book that isn't on her list. Nothing is crossed off; they can tell her about it or move on.
+window.pennyCardOwnBook = function(areaId, el) {
+  const area = document.getElementById(areaId);
+  if (!area) return;
+  if (el) { el.disabled = true; el.style.opacity = '.5'; }
+  const aid = area.id;
+  setTimeout(() => {
+    area.innerHTML = `
+      <div class="penny-storybook">
+        <div class="penny-storybook-inner">
+          <span class="penny-action">Penny leans in, curious.</span>
+          <p class="penny-speech">Oh, one you found yourself? I like those.</p>
+          <p class="penny-speech">Is it one I should know about, or did you come by for something else?</p>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:.5rem;max-width:520px;width:calc(100% - 3rem);margin:0 1.5rem 2rem;position:relative;z-index:2;">
+        <p class="penny-door-prompt" style="margin-bottom:.25rem;"><em>What do you say?</em></p>
+        ${_pennyTellBtn(aid)}
+        ${_pennyTwoDoors(aid, 'welcomeback')}
+      </div>`;
+  }, 300);
+};
 
 window.pennyCardFinishedPick = function(idx, areaId, el) {
   const area = document.getElementById(areaId);
@@ -15399,6 +15429,41 @@ window.pennyCardFinishedPick = function(idx, areaId, el) {
   if (!card[idx]) return;
   area._pennyFollowBook = card[idx];
   setTimeout(() => _pennyFollowUpFinished(area), 300);
+};
+
+// "Wait, I was thinking of a different book." Nothing is crossed off. Making room for a new
+// book goes back to that choice; otherwise she asks her question again.
+window.pennyWrongBook = function(areaId, el) {
+  const area = document.getElementById(areaId);
+  if (!area) return;
+  if (el) { el.disabled = true; el.style.opacity = '.5'; }
+  const aid = area.id;
+  area._pennyFollowBook = null;
+  setTimeout(() => {
+    if (area._pennyPendingRec) { _pennyCardFullScene(area); return; }
+    const { card } = _pennyCardGet(area);
+    const book = card[0];
+    if (!book) { _pennyShowReturnGreeting(area, (area._pennyState || {}).memberName || ''); return; }
+    area._pennyFollowBook = book;
+    area.innerHTML = `
+      <div class="penny-storybook">
+        <div class="penny-storybook-inner">
+          <span class="penny-action">Penny's pencil stops just above the page.</span>
+          <p class="penny-speech">Good thing I hadn't crossed it off yet.</p>
+          <p class="penny-speech">Let's try that again. Did you finish <em>${esc(book.title)}</em>?</p>
+        </div>
+      </div>
+      ${card.length > 1 ? _pennyCardHtml(card, book.title, (area._pennyState || {}).memberName) : ''}
+      <div style="display:flex;flex-direction:column;align-items:center;gap:.5rem;max-width:520px;width:calc(100% - 3rem);margin:0 1.5rem 2rem;position:relative;z-index:2;">
+        <p class="penny-door-prompt" style="margin-bottom:.25rem;"><em>What do you say?</em></p>
+        <button class="penny-action-btn" onclick="pennyFollowUp('finished','${aid}',this)">"Yes, I finished it!"</button>
+        <button class="penny-action-btn" onclick="pennyFollowUp('notyet','${aid}',this)">"Not yet..."</button>
+        ${card.length > 1
+          ? `<button class="penny-action-btn" onclick="pennyCardOther('${aid}',this)">"Actually, I finished a different one on your list…"</button>`
+          : `<button class="penny-action-btn" onclick="pennyCardOwnBook('${aid}',this)">"No, it wasn't one of yours. I read it on my own."</button>`}
+        <button class="penny-action-btn" onclick="pennySomethingElse('${aid}',this)">"Something else first."</button>
+      </div>`;
+  }, 300);
 };
 
 window.pennyCardBackToFirst = function(areaId, el) {
@@ -15449,6 +15514,7 @@ window.pennyCardReturnPick = function(idx, areaId, el) {
         <p class="penny-door-prompt" style="margin-bottom:.25rem;"><em>What do you say?</em></p>
         <button class="penny-action-btn" onclick="pennyCardReturnFinished('${aid}',this)">"I did!"</button>
         <button class="penny-action-btn" onclick="pennyCardReturnUnfinished('${aid}',this)">"No — I don't think I'm going to."</button>
+        <button class="penny-action-btn" onclick="pennyWrongBook('${aid}',this)">"Wait, I was thinking of a different book."</button>
       </div>`;
   }, 300);
 };
@@ -15999,7 +16065,7 @@ function pennyPostcardFollowUpDone(areaId, el) {
           <p class="penny-door-prompt" style="margin-bottom:.25rem;"><em>What do you say?</em></p>
           <button class="penny-action-btn" onclick="pennyFollowUp('finished','${aid}',this)">"Yes, I finished it!"</button>
           <button class="penny-action-btn" onclick="pennyFollowUp('notyet','${aid}',this)">"Not yet..."</button>
-          ${card.length > 1 ? `<button class="penny-action-btn" onclick="pennyCardOther('${aid}',this)">"Actually, I finished a different one…"</button>` : ''}
+          ${card.length > 1 ? `<button class="penny-action-btn" onclick="pennyCardOther('${aid}',this)">"Actually, I finished a different one on your list…"</button>` : ''}
           <button class="penny-action-btn" onclick="pennySomethingElse('${aid}',this)">"Something else first."</button>
           ${_pennyMusicAsideBtn(aid, 'welcomeback')}
         </div>`;
@@ -17437,6 +17503,7 @@ function pennySelectOption(optionId, areaId, el) {
     const flagMap = { trust: 'usedTrust', catalog: 'usedCatalog', quiz: 'usedQuiz', browse: 'usedBrowse' };
     const flag = flagMap[optionId];
     if (flag) _pennyMark(_psoKey, flag);
+    if (optionId === 'browse') fbSet(PENNY_REF, { [_psoKey]: { browsedByShortcut: false } }).catch(() => {});
   }
   if (area._pennyState) area._pennyState.knowsWays = true;
   setTimeout(() => {
@@ -19621,8 +19688,8 @@ function _pennyActivityRows() {
       else if (k === 'lastVisit') r[k] = Math.max(r[k], v || 0);
       else if (/_ts$/.test(k) && v) r[k] = Math.min(r[k], v);
     }));
-    const open = !!(r.usedChat && r.usedBrowse), visited = m.recs.some(x => x.visitCount || x.usedChat || x.usedBrowse);
-    const step = open ? 'open' : r.usedChat || r.usedBrowse ? 'one' : visited ? 'both' : 'never';
+    const open = !!(r.usedChat || r.usedBrowse), visited = m.recs.some(x => x.visitCount || x.usedChat || x.usedBrowse);
+    const step = open ? 'open' : visited ? 'visited' : 'never';
     return { ...m, r, step };
   }).sort((a, b) => (b.r.lastVisit || b.last) - (a.r.lastVisit || a.last) || a.name.localeCompare(b.name));
 }
@@ -19637,17 +19704,17 @@ function renderPennyActivityAdmin() {
     return !has.length ? 'Hasn\'t heard about any yet.' : `Heard about ${has.join(', ')}.${not.length ? ` Still to meet: ${not.join(', ')}.` : ''}`;
   };
   const row = m => {
-    const r = m.r, tag = m.step !== 'one' ? '' : r.usedChat ? 'Needs to browse' : 'Needs a chat';
+    const r = m.r;
     const { card, history } = _pennyCardFromRecord(r), back = history.filter(h => h.returned).length;
     const list = PENNY_ACTIVITIES.map(([label, did, ts]) => { const y = !!did(r); return `<li class="${y ? 'y' : ''}"><span aria-hidden="true">${y ? '✓' : '○'}</span><span>${label}<span class="sr-only">${y ? ', done' : ', not yet'}</span>${y && ts && r[ts] ? ` <small>${esc(day(r[ts]))}</small>` : ''}</span></li>`; }).join('');
-    return adRow({ k: 'pa:' + m.name, title: esc(m.name), tag, warn: !!tag,
+    return adRow({ k: 'pa:' + m.name, title: esc(m.name),
       meta: esc(m.step === 'never' ? (m.last ? `Last active in the club ${day(m.last)}` : 'No activity dates saved') : [_bkN(r.visitCount || 0, 'visit'), r.lastVisit ? `last one ${day(r.lastVisit)}` : '', `${_pactPlants(r)} of ${PENNY_PLANT_KEYS.length} plants`].filter(Boolean).join(' · ')),
       body: `<ul class="pact">${list}</ul>
         ${m.recs.length ? `<p class="ad-hint"><strong>Plants: ${_pactPlants(r)} of ${PENNY_PLANT_KEYS.length}.</strong> ${plantsLine(r)}</p>` : ''}
         ${card.length || back ? `<p class="ad-hint">${[card.length ? `On her list now: ${card.map(b => `<em>${esc(b.title)}</em>`).join(', ')}` : '', back ? `${_bkN(back, 'book')} finished or crossed off` : ''].filter(Boolean).join('. ')}.</p>` : ''}
         ${m.recs.length ? `<div class="ad-btns"><button class="btn btn-secondary btn-sm" onclick="pactHistory('${_jsAttr(m.key)}','${_jsAttr(m.name)}')">See full history</button></div>` : ''}` });
   };
-  const groups = [['one', 'One step away'], ['both', 'Visited, but still needs to chat and browse'], ['never', 'Hasn\'t visited Penny'], ['open', 'Can go straight in']];
+  const groups = [['visited', 'Visited, but hasn\'t chatted or browsed'], ['never', 'Hasn\'t visited Penny'], ['open', 'Can go straight in']];
   adSetHtml(listEl, groups.map(([st, label]) => { const g = shown.filter(m => m.step === st); return g.length ? `<div class="ad-year">${label} · ${g.length}</div>${g.map(row).join('')}` : ''; }).join('')
     || `<p class="ad-hint">${q ? 'Nobody matches that search.' : recent ? 'Nobody has been active in the last 3 months. Choose Everyone to see all members.' : 'No members yet.'}</p>`);
   document.getElementById('pact-use-sub').textContent = `Out of ${_bkN(scope.length, 'member')}${recent ? ' active in the last 3 months' : ''}. Tap one to see who has and who hasn't.`;
