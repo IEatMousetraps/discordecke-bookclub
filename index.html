@@ -7241,6 +7241,7 @@ function renderAdminLiveResults() {
     return `<div class="result-item ${win?'winner':''}" style="flex-direction:column;align-items:stretch;gap:.5rem;">
       <div style="display:flex;align-items:center;gap:1rem;">
         <div class="result-rank" style="min-width:2rem;" title="${esc(rankTitle)}">${rankIcon}</div>
+        ${_adminThumb(b)}
         <div class="book-info" style="flex:1;">
           <div class="book-title">${esc(b.title)}</div>
           <div class="book-sub">${esc(b.author)}</div>
@@ -7294,7 +7295,7 @@ function renderAdminReadingProgress() {
       const sorted = [...(a.books || [])].sort(bordaCmp(a.votes, scores));
       winners = sorted.length ? [sorted[0]] : [];
     }
-    winners.forEach(b => winnerBooks.push({ bookId: String(b.id), title: b.title, author: b.author || '', month: a.label }));
+    winners.forEach(b => winnerBooks.push({ bookId: String(b.id), title: b.title, author: b.author || '', month: a.label, coverUrl: b.coverUrl || '' }));
   });
 
   // Collect all known members
@@ -7396,8 +7397,9 @@ function renderAdminReadingProgress() {
             return `<span style="font-size:.7rem;padding:.1rem .45rem;border-radius:20px;background:${sm.color};color:${sm.text};white-space:nowrap;" title="${esc(sm.label)}">${sm.emoji} ${counts[s]}</span>`;
           }).join('');
         return `<button type="button" onclick="selectPgBook('${wb.bookId}');document.getElementById('ad-members-progress').scrollIntoView({block:'start'})" style="cursor:pointer;text-align:left;font:inherit;color:inherit;min-width:0;padding:.65rem .75rem;border-radius:6px;border:${isActive ? '2px solid var(--gold)' : '1px solid var(--border)'};background:${isActive ? 'var(--cream)' : 'var(--paper)'};">
+          <div style="display:flex;align-items:center;gap:.6rem;margin-bottom:.45rem;">${_adminThumb(wb)}<div style="min-width:0;">
           <div style="font-size:.82rem;font-weight:500;margin-bottom:.15rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(wb.title)}</div>
-          <div style="font-size:.7rem;color:var(--soft);margin-bottom:.45rem;">${esc(wb.month)}</div>
+          <div style="font-size:.7rem;color:var(--soft);">${esc(wb.month)}</div></div></div>
           <div style="display:flex;flex-wrap:wrap;gap:.25rem;">${pillsHtml}</div>
         </button>`;
       }).join('') + `</div>`;
@@ -8525,11 +8527,11 @@ function renderPastMonths() {
   const arcs = getArchives(), wins = getArchiveWinners(), q = (document.getElementById('past-search')?.value || '').trim().toLowerCase();
   const day = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const row = (a, i) => {
-    const n = (a.books || []).length, need = _needCovers(a), won = ((wins[i] && wins[i].winnerBooks) || []).map(b => b.title).join(' and '), b0 = (a.books || [])[0] || {};
+    const n = (a.books || []).length, need = _needCovers(a), winners = (wins[i] && wins[i].winnerBooks) || [], won = winners.map(b => b.title).join(' and '), b0 = (a.books || [])[0] || {};
     const meta = a.bonusBook
       ? [b0.title && `${b0.title}${b0.author ? ` by ${b0.author}` : ''}`, a.windowStart || a.windowEnd ? `badge window ${a.windowStart ? day(a.windowStart) : 'any time'} to ${a.windowEnd ? day(a.windowEnd) : 'any time'}` : 'no badge deadline'].filter(Boolean).join(' · ')
       : [won && `${won} ${a.memberPick ? '(member pick)' : 'won'}`, _bkN(n, 'book')].filter(Boolean).join(' · ');
-    return adRow({ k: 'arc:' + i, title: esc(a.label), meta: esc(meta), tag: need ? `${need} need${need === 1 ? 's' : ''} a cover` : '', warn: true, fill: `adArcToggle(this,${i})` });
+    return adRow({ k: 'arc:' + i, title: esc(a.label), meta: esc(meta), tag: need ? `${need} need${need === 1 ? 's' : ''} a cover` : '', warn: true, lead: (a.bonusBook ? (a.books || []).slice(0, 1) : winners).map(_adminThumb).join(''), fill: `adArcToggle(this,${i})` });
   };
   const list = arcs.map((a, i) => ({ a, i })).reverse();
   const past = list.filter(x => !x.a.bonusBook && (!q || [x.a.label, ...(x.a.books || []).flatMap(b => [b.title, b.author])].join(' ').toLowerCase().includes(q)));
@@ -12141,6 +12143,15 @@ function _adminNoThumb(text) {
   return `<span style="width:36px;height:54px;border-radius:3px;flex:none;border:1px dashed var(--red);color:var(--red);font-size:.68rem;line-height:1.15;display:flex;align-items:center;justify-content:center;text-align:center;">${text}</span>`;
 }
 window._adminNoThumb = _adminNoThumb;
+// Finds a book's cover by title, for lists that don't keep one themselves. Make one per redraw
+function _adCovers() {
+  const m = new Map(), add = b => { const k = b && b.coverUrl && normTitleKey(b.title); if (k && !m.has(k)) m.set(k, b.coverUrl); };
+  getBooks().forEach(add);
+  getArchives().forEach(a => (a.books || []).forEach(add));
+  (CACHE.pennyHistorical || []).forEach(add);
+  (CACHE.pennyBrought || []).forEach(add);
+  return b => _adminThumb({ coverUrl: b.coverUrl || m.get(normTitleKey(b.title)) || '' });
+}
 const _needCovers = a => (a.books || []).filter(b => !b.coverUrl).length;
 function _adminCoverImg(url) {
   return url ? `<img src="${esc(url)}" alt="Cover preview" onload="if(this.naturalWidth<10)adminCoverBad(this)" onerror="adminCoverBad(this)" style="height:120px;border-radius:4px;border:1px solid var(--border);display:block;">` : '';
@@ -12162,7 +12173,8 @@ async function adminFindCover(id) {
   const input = document.getElementById(id);
   if (!input || input.dataset.busy) return;
   const box = input.closest('.f-group').querySelector('.cover-prev'), btn = input.parentElement.querySelector('button');
-  const base = id.replace(/-coverUrl$/, ''), val = s => (document.getElementById(`${base}-${s}`)?.value || '').trim();
+  const base = id.replace(/-coverUrl$/, ''), brought = (id.match(/^pbr-coverUrl-(.+)$/) || [])[1]; // brought books name their boxes the other way round
+  const val = s => (document.getElementById(brought ? `pbr-${s}-${brought}` : `${base}-${s}`)?.value || '').trim();
   if (!val('title')) { box.textContent = 'Fill in the title first.'; return; }
   input.dataset.busy = '1'; btn.disabled = true; box.textContent = 'Looking for the cover…';
   const before = input.value;
@@ -12488,6 +12500,7 @@ function _gtCollect() {
     if (!groups[key]) groups[key] = { key, title: b.title, author: b.author || '', places: [], genres: new Set() };
     const grp = groups[key];
     if (!grp.author && b.author) grp.author = b.author;
+    if (!grp.coverUrl && b.coverUrl) grp.coverUrl = b.coverUrl;
     grp.places.push(where);
     grp.genres.add(_gtSplit(b.genre).join(' / '));
   };
@@ -12501,7 +12514,7 @@ function _gtCollect() {
     // Most specific tagging wins as the starting point; an untagged copy doesn't override a tagged one
     const current = tagged.sort((a, b) => _gtSplit(b).length - _gtSplit(a).length)[0] || '';
     return { ...g, variants, current, mixed: new Set(variants).size > 1 };
-  }).sort((a, b) => a.title.localeCompare(b.title));
+  }).sort((a, b) => _pshelfBare(a.title).localeCompare(_pshelfBare(b.title)));
 }
 
 function _gtPlaceLabel(p) {
@@ -12542,7 +12555,7 @@ function renderGenreTagsAdmin() {
 
   _gtGroups = all.filter(g => _gtMatches(g, _gtFilter) && (!q || g.title.toLowerCase().includes(q) || g.author.toLowerCase().includes(q)));
   listEl.innerHTML = _gtGroups.map((g, i) => adRow({ k: 'gt:' + g.key, title: esc(g.title), meta: [esc(g.author || ''), esc(g.current || 'No genre yet')].filter(Boolean).join(' · '),
-    tag: g.mixed ? 'Tags differ' : g.current ? '' : 'No genre', warn: true, fill: `adEditGenre(this,${i})` })).join('') || '<p class="ad-hint">Nothing matches.</p>';
+    tag: g.mixed ? 'Tags differ' : g.current ? '' : 'No genre', warn: true, lead: _adminThumb(g), fill: `adEditGenre(this,${i})` })).join('') || '<p class="ad-hint">Nothing matches.</p>';
 }
 function adEditGenre(d, i) {
   const box = adOpenRow(d), g = _gtGroups[i]; if (!box || !g) return;
@@ -17811,7 +17824,8 @@ function _pbrFormGrid(b) {
           <option value="hardcover"${b.pagesFormat === 'hardcover' ? ' selected' : ''}>Hardcover</option>
           <option value="paperback"${b.pagesFormat === 'paperback' ? ' selected' : ''}>Paperback</option>
           <option value="digital"${b.pagesFormat === 'digital' ? ' selected' : ''}>Digital</option></select></span></label>
-      </div>`;
+      </div>
+      <div style="margin-top:.7rem;">${_adminCoverField('pbr-coverUrl-' + id, b.coverUrl)}</div>`;
 }
 // Read the edit fields. Returns null (and shows why) if title or author is missing.
 function _pbrReadForm(id, b) {
@@ -17822,7 +17836,7 @@ function _pbrReadForm(id, b) {
   const pages = parseInt(v('pages'), 10);
   return { title, author, section: v('sec') === 'Nonfiction' ? 'Nonfiction' : 'Fiction',
            genre: [v('g1'), v('g2')].filter((g, i, a) => g && a.indexOf(g) === i).join(' / '),
-           pageCount: pages > 0 ? pages : null, pagesFormat: v('fmt') || (b && b.pagesFormat) || '' };
+           pageCount: pages > 0 ? pages : null, pagesFormat: v('fmt') || (b && b.pagesFormat) || '', coverUrl: v('coverUrl').trim() };
 }
 // Keep "also interested" notes with the book when its title is corrected
 function _pbrMoveInterest(im, oldTitle, title, author) {
@@ -17844,7 +17858,7 @@ function renderPennyBroughtAdmin(force) {
   const all = (CACHE.pennyBrought || []).filter(Boolean);
   const pending = all.filter(b => b.status !== 'shelved').sort((a, b) => (a.submittedAt || 0) - (b.submittedAt || 0));
   const shelved = all.filter(b => b.status === 'shelved').sort((a, b) => (b.approvedAt || 0) - (a.approvedAt || 0));
-  const chip = t => `<span class="pbr-chip">${t}</span>`;
+  const chip = t => `<span class="pbr-chip">${t}</span>`, cover = _adCovers();
 
   const pendHtml = pending.length ? pending.map(b => {
     const id = esc(b.id);
@@ -17859,7 +17873,7 @@ function renderPennyBroughtAdmin(force) {
       interest.length ? chip(`Also interested: ${esc(interest.join(', '))}`) : ''
     ].join('');
     return `<div class="pbr-card" data-pbr="${id}">
-      <div class="pbr-top"><span class="pbr-from">from <strong>${esc(_pbrWho(b))}</strong> · ${_pbrDate(b.submittedAt)}</span></div>
+      <div class="pbr-top" style="display:flex;align-items:center;gap:.7rem;">${cover(b)}<span class="pbr-from">from <strong>${esc(_pbrWho(b))}</strong> · ${_pbrDate(b.submittedAt)}</span></div>
       ${dup ? `<div class="pbr-warn">⚠️ ${dup.label}</div>` : ''}
       ${_pbrFormGrid(b)}
       ${chips ? `<div class="pbr-chips">${chips}</div>` : ''}
@@ -17878,7 +17892,7 @@ function renderPennyBroughtAdmin(force) {
     if (_pbrEditing === b.id) {
       const id = esc(b.id);
       return `<div class="pbr-card" data-pbr="${id}">
-      <div class="pbr-top"><span class="pbr-from">Editing · from <strong>${esc(_pbrWho(b))}</strong> · shelved ${_pbrDate(b.approvedAt)}</span></div>
+      <div class="pbr-top" style="display:flex;align-items:center;gap:.7rem;">${cover(b)}<span class="pbr-from">Editing · from <strong>${esc(_pbrWho(b))}</strong> · shelved ${_pbrDate(b.approvedAt)}</span></div>
       ${_pbrFormGrid(b)}
       <div class="pbr-btns">
         <button class="btn btn-secondary btn-sm" onclick="pbrEditCancel()">Cancel</button>
@@ -17887,7 +17901,7 @@ function renderPennyBroughtAdmin(force) {
       <p class="pbr-msg" id="pbr-msg-${id}" role="status"></p>
     </div>`;
     }
-    return `<div class="pbr-row"><div><strong>${esc(b.title)}</strong> <span class="pbr-soft">— ${esc(b.author || '')}</span><br>
+    return `<div class="pbr-row">${cover(b)}<div style="flex:1 1 180px;min-width:0;"><strong>${esc(b.title)}</strong> <span class="pbr-soft">— ${esc(b.author || '')}</span><br>
       <span class="pbr-soft">${esc(b.section || 'Fiction')}${b.genre ? ' · ' + esc(b.genre) : ''} · from ${esc(_pbrWho(b))} · shelved ${_pbrDate(b.approvedAt)}${interest.length ? ` · also interested: ${esc(interest.join(', '))}` : ''}</span></div>
       <span style="display:flex;gap:.4rem;flex-wrap:wrap;"><button class="btn btn-secondary btn-sm" onclick="pbrEdit('${esc(b.id)}')">Edit</button>
       <button class="btn btn-secondary btn-sm" onclick="pbrUnshelve('${esc(b.id)}')">Take off the shelves</button></span></div>`;
@@ -17897,7 +17911,7 @@ function renderPennyBroughtAdmin(force) {
   const broughtKeys = new Set(all.map(b => normTitleKey(b.title)));
   const notes = Object.entries(CACHE.pennyInterest || {}).filter(([k, v]) => v && !broughtKeys.has(k) && (v.members || []).length);
   const notesHtml = notes.length ? `<div class="pbr-list">${notes.sort((a, b) => (b[1].members.length - a[1].members.length)).map(([k, v]) =>
-    `<div class="pbr-row"><div><strong>${esc(v.title || k)}</strong>${v.author ? ` <span class="pbr-soft">— ${esc(v.author)}</span>` : ''}<br>
+    `<div class="pbr-row">${cover({ title: v.title || k })}<div style="flex:1 1 180px;min-width:0;"><strong>${esc(v.title || k)}</strong>${v.author ? ` <span class="pbr-soft">— ${esc(v.author)}</span>` : ''}<br>
       <span class="pbr-soft">${v.members.length} interested: ${esc(_pbrInterestNames(v.title || k).join(', '))}</span></div>
       <button class="btn btn-secondary btn-sm" onclick="pbrClearInterest('${esc(k)}')">Clear</button></div>`).join('')}</div>`
     : '<p class="pbr-empty">No notes yet. When a member tells Penny about a book she already has, she notes they\'re interested and it shows up here.</p>';
@@ -18570,7 +18584,7 @@ function _pennyBuildPool(memberCtx, opts) {
       const ss = Array.isArray(bb.suggesters) ? bb.suggesters : [];
       seen.set(bk, {
         id: bb.id, title: bb.title, author: bb.author || '',
-        genre: bb.genre || '', pageCount: bb.pageCount || null, pagesFormat: bb.pagesFormat || '',
+        genre: bb.genre || '', pageCount: bb.pageCount || null, pagesFormat: bb.pagesFormat || '', coverUrl: bb.coverUrl || '',
         suggesters: ss, month: '', isWinner: false,
         bordaScore: 0, maxScore: 0, voterCount: 0, rankedByCount: 0,
         rankPosition: 99, totalBooks: 0, submissionCount: 1, pointsBehind: 0,
@@ -19614,10 +19628,11 @@ function renderPennyCatalogAdmin() {
 
   if (sumEl) sumEl.textContent = `${pool.length} book${pool.length===1?'':'s'} on her shelves · ${totalArchive} from past months · ${totalHist} from 2025` + (rows.length !== pool.length ? ` · showing ${rows.length}` : '');
 
+  const cover = _adCovers();
   const shown = _pcatAll ? rows : rows.slice(0, 40);
   adSetHtml(listEl, shown.map(b => {
     const who = whoOf(b), note = pennyNoteFor(b.title), hist = isHist(b);
-    return adRow({ k: 'pc:' + normTitleKey(b.title), title: esc(b.title), tag: note ? 'Has a note' : '', fill: 'adEditNote(this)',
+    return adRow({ k: 'pc:' + normTitleKey(b.title), title: esc(b.title), tag: note ? 'Has a note' : '', lead: cover(b), fill: 'adEditNote(this)',
       meta: [b.author, hist ? '2025 book' : b.month, who ? `from ${who}` : 'no suggester', b.genre || 'no genre', b.pageCount ? `${b.pageCount} pages` : '', !hist && b.totalBooks ? `finished ${b.rankPosition} of ${b.totalBooks}` : '', b.submissionCount >= 2 ? `suggested ${b.submissionCount} times` : '', !hist && histTitles.has(b.title.trim().toLowerCase()) ? 'also in 2025 books' : ''].filter(Boolean).map(esc).join(' · ') });
   }).join('') + (rows.length > shown.length ? `<div class="ad-line"><button class="btn btn-secondary btn-sm" onclick="pcatShowAll()">Show all ${rows.length}</button></div>` : '') || '<p class="ad-hint">No books match.</p>');
   listEl._books = new Map(rows.map(b => ['pc:' + normTitleKey(b.title), b.title]));
@@ -19640,8 +19655,8 @@ function renderPennyCatalogAdmin() {
     const ex = [...excluded.values()];
     if (exSum) exSum.textContent = `${_bkN(ex.length, 'book')}. Winners are left out automatically`;
     exEl.innerHTML = ex.length ? ex.map(b => `
-      <div style="padding:.35rem 0;border-bottom:1px solid rgba(128,128,128,.12);font-size:.82rem;color:var(--soft);">
-        <strong style="color:inherit;">${esc(b.title)}</strong>${b.author ? ' by ' + esc(b.author) : ''} · ${esc(b.month)} · <em>${esc(b.reason)}</em>
+      <div style="display:flex;align-items:center;gap:.8rem;padding:.35rem 0;border-bottom:1px solid rgba(128,128,128,.12);font-size:.82rem;color:var(--soft);">${cover(b)}
+        <span style="min-width:0;"><strong style="color:inherit;">${esc(b.title)}</strong>${b.author ? ' by ' + esc(b.author) : ''} · ${esc(b.month)} · <em>${esc(b.reason)}</em></span>
       </div>`).join('') : '<p style="font-size:.82rem;color:var(--soft);">Nothing excluded.</p>';
   }
 }
