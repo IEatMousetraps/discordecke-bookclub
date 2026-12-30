@@ -11415,7 +11415,7 @@ window.adminToggleBadge = adminToggleBadge;
 const PENNY_PLANT_NAMES = ['dorothea','miranda','jane','horatio','scheherazade','circe','may'];
 const PENNY_FLAG_BADGES = {
   'penny-trust':'usedTrust', 'penny-catalog':'usedCatalog', 'penny-quiz':'usedQuiz',
-  'penny-accepted':'acceptedRec', 'penny-declined':'declinedRec', 'penny-chat':'usedChat',
+  'penny-accepted':'acceptedRec', 'penny-declined':'declinedRec', 'penny-chat':'usedChat', 'penny-record':'playedRecord',
 };
 
 function _pennyBadgeResetPlan(memberKey, badgeId) {
@@ -13912,7 +13912,7 @@ function _pennyArchiveWinnerIds(a) {
       const r = vd.ranking || vd;
       if (Array.isArray(r)) r.forEach((id, idx) => { if (sc[String(id)] !== undefined) sc[String(id)] += (nb - idx); });
     });
-    const top = Object.entries(sc).sort((x, y) => y[1] - x[1]);
+    const top = Object.entries(sc).sort(bordaEntryCmp(a.votes));
     if (top.length) ids = [top[0][0]];
   }
   return ids;
@@ -14866,6 +14866,29 @@ function _pennyCardHtml(card, askingTitle, memberName) {
     <h4>${who} <span>${card.length} of ${PENNY_CARD_LIMIT}</span></h4>${rows}</div>`;
 }
 
+// What a member has done with Penny under every email or name that's theirs, so progress made before
+// signing in with Google (or under a second email) still counts. Badges already work this way.
+// Only for yes/no things like ways used and plants; her list and visit count stay with the sign-in.
+function _pennyDone(key, data) {
+  data = data || CACHE.pennyMembers || {};
+  const own = data[key] || {}, out = Object.assign({}, own);
+  if (!key || key === '__admin_preview__') return out;
+  const entry = key.includes('@') ? _memberIdentityEntry('', key, buildIdentityMap()) : _memberIdentityEntry(key, '', buildIdentityMap());
+  idAllKeys(entry).forEach(k => {
+    const x = !PENNY_SHARED_KEYS.has(k) && data[k];
+    if (x && typeof x === 'object') Object.entries(x).forEach(([f, v]) => { if (!out[f]) out[f] = v; });
+  });
+  return out;
+}
+// Mark something as done with Penny. The date is the first time, so a badge's earned date doesn't move
+function _pennyMark(key, flag) {
+  const prev = (CACHE.pennyMembers || {})[key] || {}, upd = { [flag]: true };
+  if (!prev[flag] || !prev[flag + '_ts']) upd[flag + '_ts'] = Date.now();
+  fbSet(PENNY_REF, { [key]: upd }).catch(() => {});
+}
+// A page left open for days still gets a new visit when they come back
+const PENNY_NEW_VISIT_AFTER = 6 * 3600e3;
+
 async function renderPennyTabInto(area) {
 
   area.className = 'penny-loading';
@@ -14899,8 +14922,10 @@ async function renderPennyTabInto(area) {
       const snap = await getDoc(PENNY_REF);
       const data = snap.exists() ? snap.data() : {};
       const memberKey = _profileIdentity.key;
-      const prev = (data[memberKey] || {});
-      if (!_pennyCountedThisSession || !prev.visitCount) {
+      const prev = (data[memberKey] || {}), done = _pennyDone(memberKey, data);
+      const awhile = !!prev.lastVisit && Date.now() - prev.lastVisit > PENNY_NEW_VISIT_AFTER;
+      if (awhile && _pennyMetKey === memberKey) _pennyMetKey = null; // greeted like any other return, not "back already?"
+      if (!_pennyCountedThisSession || !prev.visitCount || awhile) {
         newCount = (prev.visitCount || 0) + 1;
         const now = Date.now();
         const visitUpdate = { visitCount: newCount, lastVisit: now };
@@ -14913,8 +14938,8 @@ async function renderPennyTabInto(area) {
       }
       // She's met you if you've been greeted this session, or if she holds any memory of you
       // (books, history, ways tried, plants, chat) — the visit count alone can lag behind.
-      const hadHistory = !!(prev.lastRec || prev.usedTrust || prev.usedCatalog || prev.usedQuiz
-        || prev.usedBrowse || prev.usedChat || prev.knowsPlants || prev.acceptedRec || prev.declinedRec
+      const hadHistory = !!(prev.lastRec || done.usedTrust || done.usedCatalog || done.usedQuiz
+        || done.usedBrowse || done.usedChat || done.knowsPlants || done.acceptedRec || done.declinedRec
         || (Array.isArray(prev.card) && prev.card.length) || (Array.isArray(prev.cardHistory) && prev.cardHistory.length));
       isFirstVisit = (newCount === 1) && _pennyMetKey !== memberKey && !hadHistory;
       memberName = _profileIdentity.discord || _profileIdentity.email || '';
@@ -14922,13 +14947,13 @@ async function renderPennyTabInto(area) {
       lastRecAsked = prev.lastRecAsked || false;
       lastRecNotYet = prev.lastRecNotYet || false;
       ({ card, history: cardHistory } = _pennyCardFromRecord(prev));
-      knowsPlants = !!prev.knowsPlants;
-      knowsWays = !!(prev.usedTrust || prev.usedCatalog || prev.usedQuiz || prev.usedBrowse);
+      knowsPlants = !!done.knowsPlants;
+      knowsWays = !!(done.usedTrust || done.usedCatalog || done.usedQuiz || done.usedBrowse);
       // One chat and one trip to the shelves: from then on they can help themselves at the door
-      knowsShelves = !!(prev.usedChat && prev.usedBrowse);
+      knowsShelves = !!(done.usedChat && done.usedBrowse);
       // Anyone who has used a way or told her about a book has heard who she is
-      heardIntro = !!(prev.heardIntro || knowsWays || prev.usedTell);
-      Object.keys(prev).forEach(k => { if (k.startsWith('plant_') && prev[k]) plantsHeard[k.slice(6)] = true; });
+      heardIntro = !!(done.heardIntro || knowsWays || done.usedTell);
+      Object.keys(done).forEach(k => { if (k.startsWith('plant_') && done[k]) plantsHeard[k.slice(6)] = true; });
     } catch(e) { /* degrade gracefully */ }
   }
 
@@ -16256,8 +16281,8 @@ function _bmTrusts(key, rec) {
   const ov = ((getBadgeConfig().overrides || {})[key] || {})[BOOKMARK_TRUST_BADGE];
   if (ov === false) return false;
   if (ov === true || (ov && ov.granted)) return true;
-  rec = rec || (CACHE.pennyMembers || {})[key] || {};
-  return BOOKMARK_TRUST_PLANTS.every(k => !!rec['plant_' + k]);
+  const all = _pennyDone(key);
+  return BOOKMARK_TRUST_PLANTS.every(k => !!((rec && rec['plant_' + k]) || all['plant_' + k]));
 }
 function _bmNameFor(key, fallback) {
   if (fallback) return fallback;
@@ -16846,7 +16871,7 @@ function pennyChatStart(areaId, el) {
   area._pennyInChat = true;
   if (el) { el.disabled = true; el.style.opacity = '.5'; }
   const key = _pennyActiveKey(area);
-  if (key) fbSet(PENNY_REF, { [key]: { usedChat: true, usedChat_ts: Date.now() } }).catch(()=>{});
+  if (key) _pennyMark(key, 'usedChat');
   area._pennyChatUsed = area._pennyChatUsed || {};
   const _month = PENNY_CHAT_OPENERS_BY_MONTH[new Date().getMonth()];
   const _monthLine = _month && _month.lines.length ? _month.lines[Math.floor(Math.random() * _month.lines.length)] : '';
@@ -17411,7 +17436,7 @@ function pennySelectOption(optionId, areaId, el) {
   if (_psoKey) {
     const flagMap = { trust: 'usedTrust', catalog: 'usedCatalog', quiz: 'usedQuiz', browse: 'usedBrowse' };
     const flag = flagMap[optionId];
-    if (flag) fbSet(PENNY_REF, { [_psoKey]: { [flag]: true, [flag+'_ts']: Date.now() } }).catch(()=>{});
+    if (flag) _pennyMark(_psoKey, flag);
   }
   if (area._pennyState) area._pennyState.knowsWays = true;
   setTimeout(() => {
@@ -17494,7 +17519,7 @@ window.pennyTellStart = function(areaId, el) {
   if (!area) return;
   if (el) { el.disabled = true; el.style.opacity = '.5'; }
   const key = _pennyActiveKey(area);
-  if (key) fbSet(PENNY_REF, { [key]: { usedTell: true, usedTell_ts: Date.now() } }).catch(() => {});
+  if (key) _pennyMark(key, 'usedTell');
   setTimeout(() => { _ptellOpen(area, true); }, 300);
 };
 function _ptellOpen(area, first) {
@@ -18588,7 +18613,7 @@ function _pennyWinningTitles() {
         const r = vd.ranking || vd;
         if (Array.isArray(r)) r.forEach((id, idx) => { if (sc[String(id)] !== undefined) sc[String(id)] += (nb - idx); });
       });
-      const top = Object.entries(sc).sort((a, b) => b[1] - a[1]);
+      const top = Object.entries(sc).sort(bordaEntryCmp(a.votes));
       if (top.length) winnerIds = [top[0][0]];
     }
     (a.books || []).forEach(b => {
@@ -18617,7 +18642,7 @@ function _pennyBuildPool(memberCtx, opts) {
     const voterCount = Object.keys(a.votes || {}).length;
     const maxScore = Math.max(...Object.values(scores), 0);
 
-    const sortedByScore = Object.entries(scores).sort((a, b) => b[1] - a[1]);
+    const sortedByScore = Object.entries(scores).sort(bordaEntryCmp(a.votes));
     const rankMap = {};
     sortedByScore.forEach(([id], i) => { rankMap[id] = i + 1; });
 
@@ -18977,7 +19002,7 @@ function pennyAccept(areaId) {
       fbSet(PENNY_REF, { [_paKey]: { knowsList: true } }).catch(()=>{});
     }
     _pennyCardSave(area, card, history);
-    fbSet(PENNY_REF, { [_paKey]: { acceptedRec: true, acceptedRec_ts: Date.now() } }).catch(()=>{});
+    _pennyMark(_paKey, 'acceptedRec');
   }
   if (area._pennyLastRec) (area._pennyExcluded = area._pennyExcluded || []).push(area._pennyLastRec.id);
 
@@ -19095,7 +19120,7 @@ function pennyDecline(areaId, fromBranch) {
   // Track badge event
   const _pdKey = _pennyActiveKey(area);
   if (_pdKey) {
-    fbSet(PENNY_REF, { [_pdKey]: { declinedRec: true, declinedRec_ts: Date.now() } }).catch(()=>{});
+    _pennyMark(_pdKey, 'declinedRec');
   }
 
   const isQuiz = fromBranch === 'quiz';
@@ -19596,10 +19621,9 @@ function _pennyActivityRows() {
       else if (k === 'lastVisit') r[k] = Math.max(r[k], v || 0);
       else if (/_ts$/.test(k) && v) r[k] = Math.min(r[k], v);
     }));
-    // The shortcut looks at one sign-in at a time, so both have to be on the same one
-    const open = m.recs.some(x => x.usedChat && x.usedBrowse), visited = m.recs.some(x => x.visitCount || x.usedChat || x.usedBrowse);
+    const open = !!(r.usedChat && r.usedBrowse), visited = m.recs.some(x => x.visitCount || x.usedChat || x.usedBrowse);
     const step = open ? 'open' : r.usedChat || r.usedBrowse ? 'one' : visited ? 'both' : 'never';
-    return { ...m, r, step, split: !open && !!r.usedChat && !!r.usedBrowse };
+    return { ...m, r, step };
   }).sort((a, b) => (b.r.lastVisit || b.last) - (a.r.lastVisit || a.last) || a.name.localeCompare(b.name));
 }
 function renderPennyActivityAdmin() {
@@ -19613,13 +19637,12 @@ function renderPennyActivityAdmin() {
     return !has.length ? 'Hasn\'t heard about any yet.' : `Heard about ${has.join(', ')}.${not.length ? ` Still to meet: ${not.join(', ')}.` : ''}`;
   };
   const row = m => {
-    const r = m.r, tag = m.step !== 'one' ? '' : m.split ? 'Two sign-ins' : r.usedChat ? 'Needs to browse' : 'Needs a chat';
+    const r = m.r, tag = m.step !== 'one' ? '' : r.usedChat ? 'Needs to browse' : 'Needs a chat';
     const { card, history } = _pennyCardFromRecord(r), back = history.filter(h => h.returned).length;
     const list = PENNY_ACTIVITIES.map(([label, did, ts]) => { const y = !!did(r); return `<li class="${y ? 'y' : ''}"><span aria-hidden="true">${y ? '✓' : '○'}</span><span>${label}<span class="sr-only">${y ? ', done' : ', not yet'}</span>${y && ts && r[ts] ? ` <small>${esc(day(r[ts]))}</small>` : ''}</span></li>`; }).join('');
     return adRow({ k: 'pa:' + m.name, title: esc(m.name), tag, warn: !!tag,
       meta: esc(m.step === 'never' ? (m.last ? `Last active in the club ${day(m.last)}` : 'No activity dates saved') : [_bkN(r.visitCount || 0, 'visit'), r.lastVisit ? `last one ${day(r.lastVisit)}` : '', `${_pactPlants(r)} of ${PENNY_PLANT_KEYS.length} plants`].filter(Boolean).join(' · ')),
-      body: `${m.split ? '<p class="ad-hint" style="margin-top:0;">They\'ve chatted and browsed, but under two different sign-ins, so the shortcut hasn\'t opened. Doing both once under the same sign-in will open it.</p>' : ''}
-        <ul class="pact">${list}</ul>
+      body: `<ul class="pact">${list}</ul>
         ${m.recs.length ? `<p class="ad-hint"><strong>Plants: ${_pactPlants(r)} of ${PENNY_PLANT_KEYS.length}.</strong> ${plantsLine(r)}</p>` : ''}
         ${card.length || back ? `<p class="ad-hint">${[card.length ? `On her list now: ${card.map(b => `<em>${esc(b.title)}</em>`).join(', ')}` : '', back ? `${_bkN(back, 'book')} finished or crossed off` : ''].filter(Boolean).join('. ')}.</p>` : ''}
         ${m.recs.length ? `<div class="ad-btns"><button class="btn btn-secondary btn-sm" onclick="pactHistory('${_jsAttr(m.key)}','${_jsAttr(m.name)}')">See full history</button></div>` : ''}` });
